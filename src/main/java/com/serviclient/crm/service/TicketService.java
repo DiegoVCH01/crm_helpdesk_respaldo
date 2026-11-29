@@ -30,7 +30,16 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
+import java.net.MalformedURLException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Pattern;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.MediaType;
 /**
  * Servicio de lógica de negocio para la Mesa de Ayuda (Helpdesk).
  *
@@ -74,7 +83,17 @@ public class TicketService implements ITicketService {
   private final EmpresaService empresaService;
   private final HealthScoreService healthScoreService;
   private final NotificacionService notificacionService;
-
+  private static final String CARPETA_UPLOADS = "uploads";
+  private static final String SUBCARPETA_TICKETS = "tickets";
+  private static final Pattern NOMBRE_FISICO_VALIDO = Pattern.compile("^[a-zA-Z0-9._-]+$");
+  private static final Pattern CARACTERES_PROHIBIDOS_HEADER = Pattern.compile("[\\r\\n\"\\\\/\\p{Cntrl}]");
+  private static final Map<String, MediaType> TIPOS_MEDIA_INLINE_PERMITIDOS =
+      Map.of(
+          "image/png", MediaType.IMAGE_PNG,
+          "image/jpeg", MediaType.IMAGE_JPEG,
+          "image/jpg", MediaType.IMAGE_JPEG,
+          "application/pdf", MediaType.APPLICATION_PDF,
+          "text/plain", MediaType.TEXT_PLAIN);
   /**
    * Calcula y retorna las métricas actuales de la mesa de ayuda para la empresa indicada.
    *
@@ -619,5 +638,93 @@ public class TicketService implements ITicketService {
 
     healthScoreService.recalcularYActualizarHealthScore(cliente);
     return guardado;
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public AdjuntoDescarga obtenerAdjuntoParaDescarga(
+      Long ticketId, Long adjuntoId, Long empresaId) {
+
+    Ticket ticket = obtenerPorIdYEmpresa(ticketId, empresaId);
+
+    TicketAdjunto adjunto =
+        ticket.getAdjuntos().stream()
+            .filter(a -> adjuntoId.equals(a.getId()))
+            .findFirst()
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Adjunto no encontrado."));
+
+    Path rutaArchivo = resolverRutaSeguraAdjunto(ticket.getId(), adjuntoId, adjunto.getUrlArchivo());
+
+    try {
+      Resource recurso = new UrlResource(rutaArchivo.toUri());
+      if (!recurso.exists() || !recurso.isReadable()) {
+        throw new ResponseStatusException(
+            HttpStatus.NOT_FOUND, "El archivo físico no está disponible en el servidor.");
+      }
+
+      MediaType mediaTypeSeguro = resolverMediaTypeSeguro(adjunto.getTipoArchivo());
+      boolean previsualizable = !MediaType.APPLICATION_OCTET_STREAM.equals(mediaTypeSeguro);
+      String nombreSeguro = sanitizarNombreArchivo(adjunto.getNombreArchivo());
+
+      return new AdjuntoDescarga(recurso, nombreSeguro, mediaTypeSeguro, previsualizable);
+    } catch (MalformedURLException ex) {
+      log.error("URI inválida para adjunto. ticketId={}, adjuntoId={}", ticketId, adjuntoId, ex);
+      throw new ResponseStatusException(
+          HttpStatus.INTERNAL_SERVER_ERROR, "No se pudo leer el archivo adjunto.");
+    }
+  }
+
+  private Path resolverRutaSeguraAdjunto(Long ticketId, Long adjuntoId, String urlAlmacenada) {
+    if (urlAlmacenada == null || urlAlmacenada.isBlank()) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Adjunto no disponible.");
+    }
+
+    Path nombreArchivoPath = Paths.get(urlAlmacenada).getFileName();
+    if (nombreArchivoPath == null) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Adjunto no disponible.");
+    }
+
+    String nombreFisico = nombreArchivoPath.toString();
+    if (nombreFisico.contains("..") || !NOMBRE_FISICO_VALIDO.matcher(nombreFisico).matches()) {
+      log.warn("Nombre físico de adjunto rechazado. ticketId={}, adjuntoId={}", ticketId, adjuntoId);
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Adjunto no disponible.");
+    }
+
+    Path directorioBase =
+        Paths.get(CARPETA_UPLOADS, SUBCARPETA_TICKETS, String.valueOf(ticketId))
+            .toAbsolutePath()
+            .normalize();
+    Path rutaArchivo = directorioBase.resolve(nombreFisico).normalize();
+
+    if (!rutaArchivo.startsWith(directorioBase)
+        || !Files.isRegularFile(rutaArchivo)
+        || !Files.isReadable(rutaArchivo)) {
+      log.warn(
+          "Archivo físico inexistente o fuera del directorio permitido. ticketId={}, adjuntoId={}",
+          ticketId,
+          adjuntoId);
+      throw new ResponseStatusException(
+          HttpStatus.NOT_FOUND, "El archivo físico no está disponible en el servidor.");
+    }
+
+    return rutaArchivo;
+  }
+
+  private MediaType resolverMediaTypeSeguro(String tipoArchivo) {
+    if (tipoArchivo == null || tipoArchivo.isBlank()) {
+      return MediaType.APPLICATION_OCTET_STREAM;
+    }
+    String tipoNormalizado = tipoArchivo.split(";")[0].trim().toLowerCase(Locale.ROOT);
+    return TIPOS_MEDIA_INLINE_PERMITIDOS.getOrDefault(
+        tipoNormalizado, MediaType.APPLICATION_OCTET_STREAM);
+  }
+
+  private String sanitizarNombreArchivo(String nombreOriginal) {
+    if (nombreOriginal == null || nombreOriginal.isBlank()) {
+      return "archivo";
+    }
+    String limpio = CARACTERES_PROHIBIDOS_HEADER.matcher(nombreOriginal).replaceAll("_").trim();
+    return limpio.isEmpty() ? "archivo" : limpio;
   }
 }

@@ -34,6 +34,12 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import com.serviclient.crm.service.ITicketService.AdjuntoDescarga;
+import java.nio.charset.StandardCharsets;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 
 /**
  * Controlador MVC para la Mesa de Ayuda (Helpdesk).
@@ -254,6 +260,47 @@ public class TicketController {
         model.addAttribute("activeMenu", "tickets");
 
         return "helpdesk/detalle";
+    }
+
+    /**
+     * Sirve de forma segura un archivo adjunto perteneciente a un ticket de la empresa activa.
+     *
+     * @param userDetails principal autenticado
+     * @param ticketId    identificador del ticket
+     * @param adjuntoId   identificador del adjunto
+     * @param descargar   si es {@code true}, fuerza la descarga como {@code attachment}
+     * @return respuesta binaria con cabeceras seguras
+     */
+    @Operation(
+            summary = "Ver o descargar archivo adjunto del ticket",
+            description = "Retorna el archivo adjunto enviado en el ticket validando pertenencia a la empresa y controles de seguridad.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Archivo transmitido correctamente"),
+            @ApiResponse(responseCode = "403", description = "Sin permisos o empresa no identificada"),
+            @ApiResponse(responseCode = "404", description = "Ticket o archivo adjunto no encontrado")
+    })
+    @GetMapping("/{ticketId}/adjuntos/{adjuntoId}")
+    public ResponseEntity<Resource> descargarAdjunto(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @Parameter(description = "ID del ticket", example = "1") @PathVariable("ticketId") Long ticketId,
+            @Parameter(description = "ID del adjunto", example = "1") @PathVariable("adjuntoId") Long adjuntoId,
+            @Parameter(description = "Si es true fuerza descarga del archivo") @RequestParam(value = "descargar", defaultValue = "false") boolean descargar) {
+
+        Long empresaId = resolverEmpresaId(userDetails);
+        AdjuntoDescarga adjunto = ticketService.obtenerAdjuntoParaDescarga(ticketId, adjuntoId, empresaId);
+
+        boolean forzarDescarga = descargar || !adjunto.previsualizable();
+        ContentDisposition contentDisposition = ContentDisposition
+                .builder(forzarDescarga ? "attachment" : "inline")
+                .filename(adjunto.nombreArchivoSeguro(), StandardCharsets.UTF_8)
+                .build();
+
+        return ResponseEntity.ok()
+                .contentType(adjunto.mediaType())
+                .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition.toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
+                .body(adjunto.recurso());
     }
 
     /**
