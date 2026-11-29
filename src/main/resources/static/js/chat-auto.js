@@ -67,9 +67,21 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const nuevoContador = documento.getElementById("chatContador");
-
         if (contador && nuevoContador) {
             contador.textContent = nuevoContador.textContent;
+        }
+
+        const bloqueAdjuntos = document.getElementById("bloqueAdjuntosTicket");
+        const nuevoBloqueAdjuntos = documento.getElementById("bloqueAdjuntosTicket");
+        if (
+            bloqueAdjuntos &&
+            nuevoBloqueAdjuntos &&
+            bloqueAdjuntos.innerHTML !== nuevoBloqueAdjuntos.innerHTML
+        ) {
+            const nodosAdoptados = Array.from(nuevoBloqueAdjuntos.childNodes).map((nodo) =>
+                document.adoptNode(nodo)
+            );
+            bloqueAdjuntos.replaceChildren(...nodosAdoptados);
         }
 
         return true;
