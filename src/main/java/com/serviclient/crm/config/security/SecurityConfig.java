@@ -231,7 +231,7 @@ public class SecurityConfig {
                                 .requestMatchers(
                                         "/css/**", "/js/**", "/img/**", "/images/**", "/webjars/**", "/favicon.ico")
                                 .permitAll()
-                                .requestMatchers("/login", "/registro/**", "/h2-console/**")
+                                .requestMatchers("/login", "/registro/**", "/h2-console/**", "/actuator/health")
                                 .permitAll()
                                 .requestMatchers("/portalusuario/**")
                                 .permitAll()
