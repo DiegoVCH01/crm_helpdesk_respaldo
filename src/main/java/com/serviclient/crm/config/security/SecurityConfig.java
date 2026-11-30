@@ -230,7 +230,7 @@ public class SecurityConfig {
                                 .requestMatchers(
                                         "/css/**", "/js/**", "/img/**", "/images/**", "/webjars/**", "/favicon.ico")
                                 .permitAll()
-                                .requestMatchers("/login", "/registro/**", "/actuator/health")
+                                .requestMatchers("/login", "/registro/**", "/olvide-password", "/restablecer-password", "/actuator/health")
                                 .permitAll()
                                 .requestMatchers("/portalusuario/**")
                                 .permitAll()

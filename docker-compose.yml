@@ -47,6 +47,13 @@ services:
       DB_NAME: ${DB_NAME:-serviclient}
       DB_USER: ${DB_USER:-serviclient_user}
       DB_PASSWORD: ${DB_PASSWORD:-serviclient_pass}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@serviclient.com}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-ServiClient CRM Helpdesk}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       TZ: ${TZ:-America/Lima}
     volumes:
       - uploads_data:/app/uploads

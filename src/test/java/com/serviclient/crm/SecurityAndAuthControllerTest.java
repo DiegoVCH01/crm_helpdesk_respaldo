@@ -8,10 +8,14 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.unauthenticated;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import org.springframework.security.test.context.support.WithUserDetails;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -27,7 +31,26 @@ class SecurityAndAuthControllerTest {
     void testLoginAnonimoPermitido() throws Exception {
         mockMvc.perform(get("/login"))
                 .andExpect(status().isOk())
-                .andExpect(view().name("auth/login"));
+                .andExpect(view().name("auth/login"))
+                .andExpect(content().string(not(containsString("Credenciales Demo"))));
+    }
+
+    @Test
+    void testRecuperacionPasswordRutasPublicas() throws Exception {
+        mockMvc.perform(get("/olvide-password"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("auth/olvide-password"));
+
+        mockMvc.perform(post("/olvide-password")
+                        .with(csrf())
+                        .param("email", "noexiste@serviclient.com"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/olvide-password?sent=true"));
+
+        mockMvc.perform(get("/restablecer-password").param("token", "token-invalido"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("auth/restablecer-password"))
+                .andExpect(model().attribute("tokenValido", false));
     }
 
     @Test

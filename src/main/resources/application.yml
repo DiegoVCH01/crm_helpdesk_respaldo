@@ -11,6 +11,25 @@ spring:
     multipart:
       max-file-size: 20MB
       max-request-size: 50MB
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:true}
+          starttls:
+            enable: ${MAIL_STARTTLS:true}
+
+app:
+  mail:
+    from: ${MAIL_FROM:no-reply@serviclient.com}
+    from-name: ${MAIL_FROM_NAME:ServiClient CRM Helpdesk}
+    brevo:
+      api-key: ${BREVO_API_KEY:}
+      api-url: ${BREVO_API_URL:https://api.brevo.com/v3/smtp/email}
 
 server:
   port: 8080

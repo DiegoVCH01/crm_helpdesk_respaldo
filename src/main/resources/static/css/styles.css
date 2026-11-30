@@ -772,6 +772,52 @@ body {
     padding: 32px 36px 36px 36px;
 }
 
+.auth-card--compact {
+    max-width: 480px;
+}
+
+@media (max-height: 840px) {
+    .auth-wrapper {
+        padding: 16px;
+    }
+
+    .auth-header {
+        padding: 22px 32px 12px 32px;
+    }
+
+    .auth-logo {
+        width: 72px;
+        height: 72px;
+        margin: 0 auto 10px auto;
+    }
+
+    .auth-logo img {
+        width: 72px;
+        height: 72px;
+    }
+
+    .auth-title {
+        font-size: 22px;
+    }
+
+    .auth-tabs {
+        margin-top: 12px;
+    }
+
+    .auth-tab {
+        padding: 10px;
+        font-size: 14px;
+    }
+
+    .auth-body {
+        padding: 20px 32px 24px 32px;
+    }
+
+    .auth-body .form-group {
+        margin-bottom: 14px;
+    }
+}
+
 /* Wizard Steps Indicator */
 .wizard-steps {
     display: flex;

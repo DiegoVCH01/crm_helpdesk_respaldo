@@ -3,8 +3,11 @@ package com.serviclient.crm.controller;
 import com.serviclient.crm.dto.RegistroEmpresaDto;
 import com.serviclient.crm.service.IEmpresaService;
 import com.serviclient.crm.config.security.CustomUserDetails;
+import com.serviclient.crm.service.IPasswordResetService;
 import com.serviclient.crm.service.IUsuarioService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -64,6 +67,7 @@ public class AuthController {
 
   private final IEmpresaService empresaService;
   private final IUsuarioService usuarioService;
+  private final IPasswordResetService passwordResetService;
 
   /**
    * Inicializa el DTO de registro en la sesión si aún no existe. Spring lo reutiliza entre los 3
@@ -113,6 +117,7 @@ public class AuthController {
       @RequestParam(value = "error", required = false) String error,
       @RequestParam(value = "logout", required = false) String logout,
       @RequestParam(value = "registered", required = false) String registered,
+      @RequestParam(value = "reset", required = false) String reset,
       @AuthenticationPrincipal CustomUserDetails userDetails,
       Model model) {
     if (error != null) {
@@ -126,6 +131,11 @@ public class AuthController {
       model.addAttribute(
           "successMessage",
           "¡Empresa y administrador registrados exitosamente! Inicie sesión a continuación.");
+    }
+    if (reset != null) {
+      model.addAttribute(
+          "successMessage",
+          "Tu contraseña ha sido restablecida. Ya puedes iniciar sesión.");
     }
 
     if (userDetails != null) {
@@ -376,6 +386,68 @@ public class AuthController {
           "errorMessage", "Ocurrió un error inesperado durante el registro: " + ex.getMessage());
       model.addAttribute("pasoActual", 3);
       return "auth/registro-paso3";
+    }
+  }
+
+  // ── Recuperación de Contraseña ────────────────────────────────────────────
+
+  @Operation(
+      summary = "Solicitar recuperación de contraseña",
+      description = "Muestra el formulario para ingresar el correo electrónico asociado.")
+  @GetMapping("/olvide-password")
+  public String olvidePasswordPage(
+      @RequestParam(value = "sent", required = false) String sent, Model model) {
+    if (sent != null) {
+      model.addAttribute("sent", true);
+    }
+    return "auth/olvide-password";
+  }
+
+  @Operation(
+      summary = "Enviar enlace de recuperación",
+      description = "Genera el token de recuperación y envía el enlace al correo si existe.")
+  @PostMapping("/olvide-password")
+  public String procesarOlvidePassword(
+      @RequestParam("email") String email, HttpServletRequest request) {
+    String baseUrl =
+        ServletUriComponentsBuilder.fromRequestUri(request)
+            .replacePath(request.getContextPath())
+            .replaceQuery(null)
+            .build()
+            .toUriString();
+    passwordResetService.solicitarRecuperacion(email, baseUrl);
+    return "redirect:/olvide-password?sent=true";
+  }
+
+  @Operation(
+      summary = "Formulario de nueva contraseña",
+      description = "Valida el token recibido por correo y muestra el formulario de restablecimiento.")
+  @GetMapping("/restablecer-password")
+  public String restablecerPasswordPage(
+      @RequestParam(value = "token", required = false) String token, Model model) {
+    boolean valido = passwordResetService.validarToken(token);
+    model.addAttribute("token", token);
+    model.addAttribute("tokenValido", valido);
+    return "auth/restablecer-password";
+  }
+
+  @Operation(
+      summary = "Procesar restablecimiento de contraseña",
+      description = "Actualiza la contraseña del usuario si el token es válido y no expiró.")
+  @PostMapping("/restablecer-password")
+  public String procesarRestablecerPassword(
+      @RequestParam("token") String token,
+      @RequestParam("nuevaPassword") String nuevaPassword,
+      @RequestParam("confirmarPassword") String confirmarPassword,
+      Model model) {
+    try {
+      passwordResetService.restablecerPassword(token, nuevaPassword, confirmarPassword);
+      return "redirect:/login?reset=true";
+    } catch (IllegalArgumentException ex) {
+      model.addAttribute("errorMessage", ex.getMessage());
+      model.addAttribute("token", token);
+      model.addAttribute("tokenValido", passwordResetService.validarToken(token));
+      return "auth/restablecer-password";
     }
   }
 }
