@@ -40,6 +40,7 @@ public class UsuarioService implements IUsuarioService {
     private final EmpresaRepository empresaRepository;
     private final RolRepository rolRepository;
     private final PasswordEncoder passwordEncoder;
+    private static final SecureRandom PASSWORD_RANDOM = new SecureRandom();
 
     /**
      * Obtiene el usuario actualmente autenticado a partir del contexto de Spring Security.
@@ -368,12 +369,10 @@ public class UsuarioService implements IUsuarioService {
                 + "abcdefghijkmnopqrstuvwxyz"
                 + "23456789";
 
-        SecureRandom random = new SecureRandom();
-
         StringBuilder password = new StringBuilder();
 
         for (int i = 0; i < 10; i++) {
-            int indice = random.nextInt(caracteres.length());
+            int indice = PASSWORD_RANDOM.nextInt(caracteres.length());
             password.append(caracteres.charAt(indice));
         }
 
