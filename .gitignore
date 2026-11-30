@@ -41,3 +41,13 @@ Thumbs.db
 logs/
 *.log
 uploads/
+
+# Allure Commandline (distribución local)
+.allure/
+
+# Reportes Allure generados fuera de target
+allure-results/
+allure-report/
+
+# Reportes locales de pruebas
+.reportes-locales/
