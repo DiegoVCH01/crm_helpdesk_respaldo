@@ -298,7 +298,7 @@ docker compose up -d --build
 - **Build Multi-stage:** Compila la aplicación en un contenedor efímero (`maven:3.9.9-eclipse-temurin-21-alpine`) aprovechando el caché de capas de dependencias, y empaqueta el artefacto final en una imagen JRE mínima y segura (`eclipse-temurin:21-jre-alpine`).
 - **Seguridad:** La aplicación se ejecuta bajo un usuario no root (`appuser`).
 - **Sincronización por Healthcheck:** Spring Boot espera a que MySQL 8 pase exitosamente su `healthcheck` (`mysqladmin ping`) antes de arrancar (`condition: service_healthy`), evitando errores de conexión al inicio.
-- **Persistencia de Datos:** Los datos de MySQL se almacenan en el volumen administrado `crm_helpdesk_mysql_data`, los adjuntos en `crm_helpdesk_uploads_data` y la configuración de Uptime Kuma en `crm_helpdesk_uptime_kuma_data`.
+- **Persistencia de Datos:** Los datos de MySQL se almacenan en el volumen administrado `crm_helpdesk_mysql_data`, los adjuntos en `crm_helpdesk_uploads_data`, la configuración de Uptime Kuma en `crm_helpdesk_uptime_kuma_data` y los logs de la aplicación en la carpeta del host configurada en `LOGS_DIR` (por defecto `./logs`).
 - **Monitoreo con Uptime Kuma:** Incluye el contenedor `crm-helpdesk-uptime-kuma` (`louislam/uptime-kuma:2`) en la misma red interna `crm-network`, accesible en **http://localhost:3001** (configurable con `UPTIME_KUMA_PORT`).
 - **Compatibilidad con Apache POI:** Incluye librerías de fuentes en Alpine (`fontconfig`, `freetype`, `ttf-dejavu`) para la exportación de reportes Excel.
 

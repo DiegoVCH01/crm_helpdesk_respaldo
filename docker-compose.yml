@@ -50,6 +50,7 @@ services:
       TZ: ${TZ:-America/Lima}
     volumes:
       - uploads_data:/app/uploads
+      - ${LOGS_DIR:-./logs}:/app/logs
     depends_on:
       mysql:
         condition: service_healthy
