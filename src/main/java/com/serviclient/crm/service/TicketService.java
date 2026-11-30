@@ -83,6 +83,7 @@ public class TicketService implements ITicketService {
   private final EmpresaService empresaService;
   private final HealthScoreService healthScoreService;
   private final NotificacionService notificacionService;
+  private static final Random TICKET_RANDOM = new Random();
   private static final String CARPETA_UPLOADS = "uploads";
   private static final String SUBCARPETA_TICKETS = "tickets";
   private static final Pattern NOMBRE_FISICO_VALIDO = Pattern.compile("^[a-zA-Z0-9._-]+$");
@@ -235,7 +236,7 @@ public class TicketService implements ITicketService {
     }
 
     // Generar número de ticket TK-xxxx
-    String numeroTicket = "TK-" + (4000 + new Random().nextInt(5000));
+    String numeroTicket = "TK-" + (4000 + TICKET_RANDOM.nextInt(5000));
 
     // Obtener o crear Categoría
     String catNombre =
@@ -562,7 +563,7 @@ public class TicketService implements ITicketService {
     Long empresaId = empresa.getId();
 
     // Generar número de ticket alfanumérico TK-xxxx
-    String numeroTicket = "TK-" + (4000 + new Random().nextInt(5000));
+    String numeroTicket = "TK-" + (4000 + TICKET_RANDOM.nextInt(5000));
 
     // Obtener o crear Categoría en BD
     String catNombre =

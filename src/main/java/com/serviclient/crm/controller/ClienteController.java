@@ -2,6 +2,7 @@ package com.serviclient.crm.controller;
 
 import com.serviclient.crm.config.security.CustomUserDetails;
 import com.serviclient.crm.dto.ClienteDto;
+import com.serviclient.crm.dto.ContactoForm;
 import com.serviclient.crm.entity.Cliente;
 import com.serviclient.crm.entity.Contacto;
 import com.serviclient.crm.entity.EncuestaCsat;
@@ -403,12 +404,20 @@ public class ClienteController {
   public String agregarContacto(
       @AuthenticationPrincipal CustomUserDetails userDetails,
       @PathVariable Long clienteId,
-      @ModelAttribute Contacto contacto,
+      @Valid @ModelAttribute("contactoForm") ContactoForm formulario,
+      BindingResult bindingResult,
       RedirectAttributes redirectAttributes) {
     Long empresaId = resolverEmpresaId(userDetails);
 
+    if (bindingResult.hasErrors()) {
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", "Revisa los datos del contacto: nombre, correo y longitudes permitidas.");
+      return "redirect:/clientes/" + clienteId + "?tab=contactos";
+    }
+
     try {
       clienteService.obtenerPorIdYEmpresa(clienteId, empresaId);
+      Contacto contacto = formulario.toContacto();
       ResultadoContacto resultado = clienteService.agregarContacto(clienteId, contacto);
       if (resultado.credencialesPortal() != null) {
         redirectAttributes.addFlashAttribute("portalEmail", resultado.credencialesPortal().email());
@@ -428,13 +437,21 @@ public class ClienteController {
       @AuthenticationPrincipal CustomUserDetails userDetails,
       @PathVariable Long clienteId,
       @PathVariable Long contactoId,
-      @ModelAttribute Contacto contacto,
+      @Valid @ModelAttribute("contactoForm") ContactoForm formulario,
+      BindingResult bindingResult,
       RedirectAttributes redirectAttributes) {
 
     Long empresaId = resolverEmpresaId(userDetails);
 
+    if (bindingResult.hasErrors()) {
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", "Revisa los datos del contacto: nombre, correo y longitudes permitidas.");
+      return "redirect:/clientes/" + clienteId + "?tab=contactos";
+    }
+
     try {
       clienteService.obtenerPorIdYEmpresa(clienteId, empresaId);
+      Contacto contacto = formulario.toContacto();
       clienteService.actualizarContacto(clienteId, contactoId, contacto);
       redirectAttributes.addFlashAttribute("successMessage", "Contacto actualizado correctamente.");
     } catch (Exception ex) {

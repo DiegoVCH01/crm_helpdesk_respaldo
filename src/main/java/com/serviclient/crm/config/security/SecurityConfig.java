@@ -214,8 +214,7 @@ public class SecurityConfig {
         http.authenticationManager(
                 new ProviderManager(
                         Collections.singletonList(adminAuthenticationProvider())));
-        http.csrf(csrf -> csrf.ignoringRequestMatchers("/h2-console/**"))
-                .headers(headers -> {
+        http.headers(headers -> {
                     headers.frameOptions(frameOptions -> frameOptions.sameOrigin());
                     headers.httpStrictTransportSecurity(hsts -> hsts
                             .maxAgeInSeconds(31536000)
@@ -231,7 +230,7 @@ public class SecurityConfig {
                                 .requestMatchers(
                                         "/css/**", "/js/**", "/img/**", "/images/**", "/webjars/**", "/favicon.ico")
                                 .permitAll()
-                                .requestMatchers("/login", "/registro/**", "/h2-console/**", "/actuator/health")
+                                .requestMatchers("/login", "/registro/**", "/actuator/health")
                                 .permitAll()
                                 .requestMatchers("/portalusuario/**")
                                 .permitAll()

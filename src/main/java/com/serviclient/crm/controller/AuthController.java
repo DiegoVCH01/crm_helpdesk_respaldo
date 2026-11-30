@@ -9,7 +9,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpSession;
+import org.springframework.web.bind.support.SessionStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
@@ -328,7 +328,7 @@ public class AuthController {
    * @param form DTO completo con datos de los 3 pasos
    * @param bindingResult resultado de validaciones
    * @param model modelo Thymeleaf
-   * @param session sesión HTTP para limpiar el atributo de registro
+   * @param sessionStatus estado del formulario almacenado por Spring MVC
    * @param redirectAttributes atributos flash para pasar mensajes tras la redirección
    * @return redirección a {@code /login} si el registro es exitoso, o de vuelta al paso 3
    * @throws IllegalArgumentException si el email ya está registrado en el sistema
@@ -353,11 +353,11 @@ public class AuthController {
       @ModelAttribute("registroForm") RegistroEmpresaDto form,
       BindingResult bindingResult,
       Model model,
-      HttpSession session,
+      SessionStatus sessionStatus,
       RedirectAttributes redirectAttributes) {
     try {
       empresaService.registrarEmpresaCompleta(form);
-      session.removeAttribute("registroForm");
+      sessionStatus.setComplete();
       redirectAttributes.addFlashAttribute(
           "successMessage",
           "¡Empresa registrada con éxito! Ya puedes iniciar sesión con tu cuenta de"
