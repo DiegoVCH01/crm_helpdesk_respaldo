@@ -51,3 +51,7 @@ allure-report/
 
 # Reportes locales de pruebas
 .reportes-locales/
+
+# SonarQube / SonarScanner cache local
+.sonar/
+sonar/
