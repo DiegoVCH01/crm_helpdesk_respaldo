@@ -62,6 +62,22 @@ services:
       retries: 5
       start_period: 45s
 
+  # ----------------------------------------------------------------------------
+  # Monitoreo de Disponibilidad: Uptime Kuma
+  # ----------------------------------------------------------------------------
+  uptime-kuma:
+    image: louislam/uptime-kuma:2
+    container_name: crm-helpdesk-uptime-kuma
+    restart: unless-stopped
+    ports:
+      - "${UPTIME_KUMA_PORT:-3001}:3001"
+    environment:
+      TZ: ${TZ:-America/Lima}
+    volumes:
+      - uptime_kuma_data:/app/data
+    networks:
+      - crm-network
+
   # SonarQube es opcional: iniciar con `docker compose --profile sonar up -d`.
   sonar-db:
     image: postgres:17-alpine
@@ -117,6 +133,8 @@ volumes:
     name: crm_helpdesk_mysql_data
   uploads_data:
     name: crm_helpdesk_uploads_data
+  uptime_kuma_data:
+    name: crm_helpdesk_uptime_kuma_data
   sonar_db_data:
     name: crm_helpdesk_sonar_db_data
   sonar_data:
