@@ -47,6 +47,12 @@ class SecurityAndAuthControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/olvide-password?sent=true"));
 
+        mockMvc.perform(get("/olvide-password").param("sent", "true"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("auth/olvide-password"))
+                .andExpect(content().string(containsString("El enlace expirará en 30 minutos.")))
+                .andExpect(content().string(not(containsString("Enviar enlace de recuperación"))));
+
         mockMvc.perform(get("/restablecer-password").param("token", "token-invalido"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("auth/restablecer-password"))

@@ -12,11 +12,11 @@ WORKDIR /build
 
 # Copiar descriptor Maven y resolver dependencias para optimizar caché de capas
 COPY pom.xml .
-RUN mvn dependency:resolve -B
+RUN --mount=type=cache,target=/root/.m2 mvn dependency:resolve -B
 
 # Copiar código fuente y generar JAR ejecutable
 COPY src ./src
-RUN mvn clean package -DskipTests -B
+RUN --mount=type=cache,target=/root/.m2 mvn clean package -DskipTests -B -Dmaven.wagon.http.retryHandler.count=5
 
 # ------------------------------------------------------------------------------
 # Fase 2: Entorno de ejecución ligero y seguro (Runtime)
