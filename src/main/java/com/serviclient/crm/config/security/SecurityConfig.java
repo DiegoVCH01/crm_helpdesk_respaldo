@@ -19,6 +19,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import com.serviclient.crm.repository.CuentaPortalRepository;
@@ -56,6 +57,7 @@ import java.util.Collections;
 public class SecurityConfig {
 
     private final CustomUserDetailsService userDetailsService;
+    private final LoginAccessLogger loginAccessLogger;
 
     /**
      * Política CSP en modo Report-Only.
@@ -157,6 +159,7 @@ public class SecurityConfig {
                         .usernameParameter("username")
                         .passwordParameter("password")
                         .successHandler((request, response, authentication) -> {
+                            loginAccessLogger.logSuccess("PORTAL_CLIENTE", authentication, request);
 
                             boolean debeCambiar = cuentaPortalRepository
                                     .findByEmail(authentication.getName())
@@ -170,7 +173,11 @@ public class SecurityConfig {
 
                             response.sendRedirect(request.getContextPath() + destino);
                         })
-                        .failureUrl("/portalusuario/login?error=true")
+                        .failureHandler((request, response, exception) -> {
+                            loginAccessLogger.logFailure("PORTAL_CLIENTE", request.getParameter("username"), exception,
+                                    request);
+                            response.sendRedirect(request.getContextPath() + "/portalusuario/login?error=true");
+                        })
                         .permitAll())
                 .logout(logout -> logout
                         .logoutUrl("/portalusuario/logout")
@@ -278,13 +285,27 @@ public class SecurityConfig {
                                 .anyRequest()
                                 .authenticated())
                 .formLogin(
-                        form -> form.loginPage("/login")
-                                .loginProcessingUrl("/login")
-                                .usernameParameter("email")
-                                .passwordParameter("password")
-                                .defaultSuccessUrl("/dashboard", true)
-                                .failureUrl("/login?error=true")
-                                .permitAll())
+                        form -> {
+                            SavedRequestAwareAuthenticationSuccessHandler adminSuccessHandler =
+                                    new SavedRequestAwareAuthenticationSuccessHandler();
+                            adminSuccessHandler.setDefaultTargetUrl("/dashboard");
+                            adminSuccessHandler.setAlwaysUseDefaultTargetUrl(true);
+
+                            form.loginPage("/login")
+                                    .loginProcessingUrl("/login")
+                                    .usernameParameter("email")
+                                    .passwordParameter("password")
+                                    .successHandler((request, response, authentication) -> {
+                                        loginAccessLogger.logSuccess("ADMIN", authentication, request);
+                                        adminSuccessHandler.onAuthenticationSuccess(request, response, authentication);
+                                    })
+                                    .failureHandler((request, response, exception) -> {
+                                        loginAccessLogger.logFailure("ADMIN", request.getParameter("email"), exception,
+                                                request);
+                                        response.sendRedirect(request.getContextPath() + "/login?error=true");
+                                    })
+                                    .permitAll();
+                        })
                 .logout(
                         logout -> logout
                                 .logoutUrl("/logout")
