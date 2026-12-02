@@ -1,6 +1,8 @@
 package com.serviclient.crm.config.security;
 
+import com.serviclient.crm.entity.Usuario;
 import com.serviclient.crm.repository.UsuarioRepository;
+import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.security.servlet.PathRequest;
@@ -21,6 +23,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import com.serviclient.crm.repository.CuentaPortalRepository;
 import java.util.Collections;
@@ -237,7 +240,7 @@ public class SecurityConfig {
                                 .requestMatchers(
                                         "/css/**", "/js/**", "/img/**", "/images/**", "/webjars/**", "/favicon.ico")
                                 .permitAll()
-                                .requestMatchers("/login", "/registro/**", "/olvide-password", "/restablecer-password", "/actuator/health")
+                                .requestMatchers("/login", "/registro/**", "/olvide-password", "/restablecer-password", "/2fa/**", "/actuator/health")
                                 .permitAll()
                                 .requestMatchers("/portalusuario/**")
                                 .permitAll()
@@ -296,8 +299,30 @@ public class SecurityConfig {
                                     .usernameParameter("email")
                                     .passwordParameter("password")
                                     .successHandler((request, response, authentication) -> {
-                                        loginAccessLogger.logSuccess("ADMIN", authentication, request);
-                                        adminSuccessHandler.onAuthenticationSuccess(request, response, authentication);
+                                        CustomUserDetails principal = (CustomUserDetails) authentication.getPrincipal();
+                                        Usuario usuario = usuarioRepository.findById(principal.getId()).orElse(null);
+
+                                        if (usuario != null && Boolean.TRUE.equals(usuario.getDebeCambiarPassword())) {
+                                            loginAccessLogger.logSuccess("ADMIN", authentication, request);
+                                            adminSuccessHandler.onAuthenticationSuccess(request, response, authentication);
+                                            return;
+                                        }
+
+                                        HttpSession session = request.getSession(true);
+                                        session.setAttribute(TwoFactorConstants.PENDING_2FA_AUTH, authentication);
+                                        session.removeAttribute(TwoFactorConstants.PENDING_2FA_SETUP_SECRET);
+
+                                        SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
+                                        logoutHandler.setInvalidateHttpSession(false);
+                                        logoutHandler.logout(request, response, authentication);
+
+                                        boolean totpConfigurado = usuario != null
+                                                && Boolean.TRUE.equals(usuario.getTotpEnabled())
+                                                && usuario.getTotpSecret() != null
+                                                && !usuario.getTotpSecret().isBlank();
+
+                                        String destino2fa = totpConfigurado ? "/2fa/verificar" : "/2fa/configurar";
+                                        response.sendRedirect(request.getContextPath() + destino2fa);
                                     })
                                     .failureHandler((request, response, exception) -> {
                                         loginAccessLogger.logFailure("ADMIN", request.getParameter("email"), exception,
