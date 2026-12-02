@@ -116,5 +116,13 @@ public interface IUsuarioService {
      */
     void cambiarPasswordTemporal(Long usuarioId, String nuevaPassword, String confirmarPassword);
 
+    Usuario actualizarPerfil(Long usuarioId, String nombre, String apellido);
+
+    void cambiarPasswordPerfil(Long usuarioId, String passwordActual, String nuevaPassword, String confirmarPassword);
+
+    void activarTotp(Long usuarioId, String secreto, String codigo);
+
+    void desactivarTotp(Long usuarioId, String codigo);
+
     List<Usuario> obtenerAgentesSoporteActivos(Long empresaId);
 }

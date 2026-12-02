@@ -93,4 +93,12 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         });
     }
+
+    document.addEventListener("click", (event) => {
+        document.querySelectorAll("details.user-profile-details[open]").forEach((details) => {
+            if (!details.contains(event.target)) {
+                details.removeAttribute("open");
+            }
+        });
+    });
 });

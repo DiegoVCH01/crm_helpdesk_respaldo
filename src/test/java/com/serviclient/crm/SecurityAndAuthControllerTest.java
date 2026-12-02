@@ -197,4 +197,108 @@ class SecurityAndAuthControllerTest {
                 .andExpect(view().name("renovaciones/index"))
                 .andExpect(model().attributeExists("metricas", "renovaciones"));
     }
+
+    @Test
+    @WithUserDetails(
+        value = "admin@serviclient.com",
+        userDetailsServiceBeanName = "customUserDetailsService")
+    void testMiPerfilDatosPasswordYDesactivar2FA() throws Exception {
+        var usuarioOriginal = usuarioRepository.findByEmail("admin@serviclient.com").orElseThrow();
+        String nombreOrig = usuarioOriginal.getNombre();
+        String apellidoOrig = usuarioOriginal.getApellido();
+        String passwordHashOrig = usuarioOriginal.getPassword();
+
+        try {
+            // 1. Ver perfil (sin 2FA -> muestra QR para configurar)
+            MvcResult perfilResult = mockMvc.perform(get("/perfil"))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("perfil/index"))
+                    .andExpect(model().attributeExists("usuario", "qrDataUri", "secretoManual"))
+                    .andReturn();
+
+            MockHttpSession perfilSession = (MockHttpSession) perfilResult.getRequest().getSession(false);
+            String secretoPerfil = (String) perfilSession.getAttribute("PROFILE_2FA_SETUP_SECRET");
+
+            // 2. Actualizar nombre y apellido
+            mockMvc.perform(post("/perfil/datos").session(perfilSession)
+                            .with(csrf())
+                            .param("nombre", "Carlos")
+                            .param("apellido", "Mendoza"))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/perfil"))
+                    .andExpect(flash().attributeExists("successMessage"));
+
+            var actualizado = usuarioRepository.findByEmail("admin@serviclient.com").orElseThrow();
+            org.junit.jupiter.api.Assertions.assertEquals("Carlos", actualizado.getNombre());
+            org.junit.jupiter.api.Assertions.assertEquals("Mendoza", actualizado.getApellido());
+
+            // 3. Cambiar contraseña con clave actual incorrecta -> error
+            mockMvc.perform(post("/perfil/password").session(perfilSession)
+                            .with(csrf())
+                            .param("passwordActual", "clave_incorrecta")
+                            .param("nuevaPassword", "NuevaClave123")
+                            .param("confirmarPassword", "NuevaClave123"))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/perfil"))
+                    .andExpect(flash().attributeExists("errorMessage"));
+
+            // 4. Cambiar contraseña con clave actual correcta -> éxito
+            mockMvc.perform(post("/perfil/password").session(perfilSession)
+                            .with(csrf())
+                            .param("passwordActual", "admin123")
+                            .param("nuevaPassword", "NuevaClave123")
+                            .param("confirmarPassword", "NuevaClave123"))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/perfil"))
+                    .andExpect(flash().attributeExists("successMessage"));
+
+            // 5. Configurar 2FA desde Mi Perfil (código inválido -> error, código válido -> activo)
+            mockMvc.perform(post("/perfil/activar-2fa").session(perfilSession)
+                            .with(csrf())
+                            .param("codigo", "000000"))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/perfil"))
+                    .andExpect(flash().attributeExists("errorMessage"));
+
+            String codigoActivar = totpService.generarCodigoActual(secretoPerfil);
+            mockMvc.perform(post("/perfil/activar-2fa").session(perfilSession)
+                            .with(csrf())
+                            .param("codigo", codigoActivar))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/perfil"))
+                    .andExpect(flash().attributeExists("successMessage"));
+
+            var con2fa = usuarioRepository.findByEmail("admin@serviclient.com").orElseThrow();
+            org.junit.jupiter.api.Assertions.assertTrue(Boolean.TRUE.equals(con2fa.getTotpEnabled()));
+
+            // 6. Quitar 2FA usando código del autenticador (código inválido -> error, código válido -> desactivado)
+            mockMvc.perform(post("/perfil/desactivar-2fa").session(perfilSession)
+                            .with(csrf())
+                            .param("codigo", "000000"))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/perfil"))
+                    .andExpect(flash().attributeExists("errorMessage"));
+
+            String codigoDesactivar = totpService.generarCodigoActual(con2fa.getTotpSecret());
+            mockMvc.perform(post("/perfil/desactivar-2fa").session(perfilSession)
+                            .with(csrf())
+                            .param("codigo", codigoDesactivar))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/perfil"))
+                    .andExpect(flash().attributeExists("successMessage"));
+
+            var sin2fa = usuarioRepository.findByEmail("admin@serviclient.com").orElseThrow();
+            org.junit.jupiter.api.Assertions.assertFalse(Boolean.TRUE.equals(sin2fa.getTotpEnabled()));
+            org.junit.jupiter.api.Assertions.assertNull(sin2fa.getTotpSecret());
+        } finally {
+            usuarioRepository.findByEmail("admin@serviclient.com").ifPresent(u -> {
+                u.setNombre(nombreOrig);
+                u.setApellido(apellidoOrig);
+                u.setPassword(passwordHashOrig);
+                u.setTotpEnabled(false);
+                u.setTotpSecret(null);
+                usuarioRepository.save(u);
+            });
+        }
+    }
 }

@@ -293,14 +293,53 @@
                         </details>
 
 
-                        <div class="user-profile-menu">
-                            <div class="avatar-circle" th:text="${currentUser != null ? currentUser.iniciales : 'AD'}">
-                                AD</div>
-                            <span class="user-name-text"
-                                th:text="${currentUser != null ? currentUser.nombreCompleto : 'User Name'}">
-                                Juan Pérez
-                            </span>
-                        </div>
+                        <details class="user-profile-details" style="position: relative;">
+                            <summary class="user-profile-menu" style="list-style: none;">
+                                <div class="avatar-circle" th:text="${currentUser != null ? currentUser.iniciales : 'AD'}">
+                                    AD</div>
+                                <span class="user-name-text"
+                                    th:text="${currentUser != null ? currentUser.nombreCompleto : 'User Name'}">
+                                    Juan Pérez
+                                </span>
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                                    style="color: #64748b; flex-shrink: 0;">
+                                    <polyline points="6 9 12 15 18 9"></polyline>
+                                </svg>
+                            </summary>
+
+                            <div class="user-profile-dropdown">
+                                <div class="user-profile-dropdown-header">
+                                    <div style="font-weight: 700; font-size: 13.5px; color: #0f172a;"
+                                         th:text="${currentUser != null ? currentUser.nombreCompleto : 'Usuario'}">Usuario</div>
+                                    <div style="font-size: 12px; color: #64748b; word-break: break-all;"
+                                         th:text="${currentUser != null ? currentUser.email : ''}">correo@empresa.com</div>
+                                </div>
+
+                                <a th:href="@{/perfil}" class="user-profile-dropdown-item">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                        <circle cx="12" cy="7" r="4"></circle>
+                                    </svg>
+                                    <span>Mi Perfil</span>
+                                </a>
+
+                                <div style="border-top: 1px solid #f1f5f9; margin: 4px 0;"></div>
+
+                                <form th:action="@{/logout}" method="post" style="margin: 0;">
+                                    <button type="submit" class="user-profile-dropdown-item user-profile-dropdown-item--danger">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                                            <polyline points="16 17 21 12 16 7"></polyline>
+                                            <line x1="21" y1="12" x2="9" y2="12"></line>
+                                        </svg>
+                                        <span>Cerrar sesión</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </details>
                     </div>
                 </div>
             </header>
