@@ -10,29 +10,20 @@ import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 import io.swagger.v3.oas.models.tags.Tag;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import java.util.List;
-
 /**
- * Configuración central de OpenAPI 3.0 (Swagger) para ServiClient CRM Helpdesk.
+ * Configuración de OpenAPI 3.0 para ServiClient CRM Helpdesk.
  *
- * <p>Expone la documentación interactiva en las siguientes rutas:</p>
- * <ul>
- *   <li><b>Swagger UI</b>: {@code /swagger-ui.html}</li>
- *   <li><b>JSON spec</b>: {@code /v3/api-docs}</li>
- *   <li><b>YAML spec</b>: {@code /v3/api-docs.yaml}</li>
- * </ul>
+ * <p>Swagger UI: /swagger-ui/index.html</p>
+ * <p>Especificación JSON: /v3/api-docs</p>
+ * <p>Especificación YAML: /v3/api-docs.yaml</p>
  *
- * <p>El esquema de seguridad configurado es <em>Session Cookie</em> (autenticación
- * basada en formulario de Spring Security), compatible con la arquitectura
- * monolítica Thymeleaf + Spring MVC del proyecto.</p>
- *
- * @author ServiClient Dev Team
- * @version 1.0.0
- * @since 2026-09-28
+ * <p>La aplicación utiliza sesiones de Spring Security y protección CSRF para
+ * las solicitudes que modifican información. La autenticación interna incluye 2FA.</p>
  */
 @Configuration
 public class OpenApiConfig {
@@ -40,12 +31,7 @@ public class OpenApiConfig {
     @Value("${server.port:8080}")
     private int serverPort;
 
-    /**
-     * Define el bean principal {@link OpenAPI} que configura metadatos de la API,
-     * servidores disponibles, esquemas de seguridad y agrupación de tags.
-     *
-     * @return instancia de {@link OpenAPI} completamente configurada
-     */
+    /** Configura los metadatos, servidores, esquemas de seguridad y categorías. */
     @Bean
     public OpenAPI serviclientOpenAPI() {
         return new OpenAPI()
@@ -54,10 +40,10 @@ public class OpenApiConfig {
                 .servers(List.of(
                         new Server()
                                 .url("http://localhost:" + serverPort)
-                                .description("Servidor Local de Desarrollo"),
+                                .description("Desarrollo local"),
                         new Server()
-                                .url("https://crm.serviclient.com")
-                                .description("Servidor de Producción (referencia)")
+                                .url("https://crm-helpdesk.duckdns.org")
+                                .description("Servidor desplegado de ServiClient")
                 ))
                 .components(new Components()
                         .addSecuritySchemes("session-cookie", sessionCookieScheme())
@@ -66,118 +52,122 @@ public class OpenApiConfig {
                 .addSecurityItem(new SecurityRequirement().addList("session-cookie"))
                 .tags(List.of(
                         new Tag().name("Autenticación")
-                                .description("Registro de empresa (wizard 3 pasos) e inicio/cierre de sesión"),
-                        new Tag().name("Clientes")
-                                .description("Gestión de clientes B2B: listado, vista 360°, contactos, Health Score y exportación Excel"),
-                        new Tag().name("Mesa de Ayuda (Tickets)")
-                                .description("Ciclo de vida de tickets: creación, asignación, mensajería, gestión de SLA y resolución"),
-                        new Tag().name("Renovaciones")
-                                .description("Control de contratos próximos a vencer, retención de ARR y registro de seguimientos comerciales"),
+                                .description("Acceso, registro de empresas en tres pasos, "
+                                        + "recuperación de contraseña y autenticación en dos factores (2FA)"),
                         new Tag().name("Dashboard")
-                                .description("Panel principal interactivo con KPIs de clientes, tickets, SLA, CSAT y renovaciones"),
+                                .description("Indicadores de clientes, tickets, SLA, CSAT y renovaciones"),
+                        new Tag().name("Clientes")
+                                .description("Gestión de clientes, contactos, Cliente 360°, "
+                                        + "Health Score y exportación a Excel"),
+                        new Tag().name("Mesa de Ayuda (Tickets)")
+                                .description("Registro, asignación, seguimiento, mensajes, "
+                                        + "notas internas, adjuntos y control de SLA"),
+                        new Tag().name("Renovaciones")
+                                .description("Vencimientos, seguimientos, propuestas, "
+                                        + "contraofertas y respuesta del cliente"),
                         new Tag().name("Agentes")
-                                .description("Gestión del equipo de agentes y supervisores: alta, edición, activación/desactivación y restablecimiento de contraseña"),
+                                .description("Administración de agentes, estados y credenciales"),
                         new Tag().name("Portal de Clientes")
-                                .description("Acceso externo para que los clientes finales creen incidencias y consulten el estado de sus tickets"),
+                                .description("Acceso del contacto, tickets, mensajes, "
+                                        + "encuestas CSAT y respuestas a renovaciones"),
                         new Tag().name("Perfil de Usuario")
-                                .description("Operaciones de perfil: cambio de contraseña temporal tras el primer inicio de sesión"),
-                        new Tag().name("Actuator")
-                                .description("Endpoints de monitoreo y salud de la aplicación (Spring Actuator)")
+                                .description("Actualización de datos, cambio de contraseña "
+                                        + "y configuración de 2FA")
                 ));
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Private helpers
-    // ─────────────────────────────────────────────────────────────────────────
-
-    /**
-     * Construye el bloque {@link Info} con título, descripción, versión,
-     * datos de contacto y licencia de la API.
-     *
-     * @return objeto {@link Info} para el spec OpenAPI
-     */
+    /** Información principal presentada en Swagger UI y en el archivo OpenAPI. */
     private Info apiInfo() {
         return new Info()
                 .title("ServiClient CRM Helpdesk API")
                 .description("""
-                        **ServiClient** es un CRM académico orientado a empresas de servicios B2B.
-                        
-                        Permite gestionar el ciclo de vida del cliente: desde el registro y onboarding,
-                        hasta el seguimiento de tickets de soporte, control de SLA, encuestas CSAT
-                        y gestión de renovaciones de contratos.
-                        
-                        ---
-                        
-                        ### Módulos disponibles
-                        | Módulo               | Ruta base                  |
-                        |----------------------|----------------------------|
-                        | Autenticación        | `/login`, `/registro`      |
-                        | Clientes             | `/clientes`                |
-                        | Helpdesk / Tickets   | `/tickets`                 |
-                        | Renovaciones         | `/renovaciones`            |
-                        | Dashboard            | `/dashboard`               |
-                        | Agentes              | `/agentes`                 |
-                        | Portal de Clientes   | `/portal/tickets`          |
-                        | Perfil de Usuario    | `/cambiar-password`        |
-                        
-                        ### Autenticación
-                        Esta API utiliza **sesiones HTTP** gestionadas por Spring Security.
-                        Inicia sesión en `/login` con `POST` (form-data: `username` y `password`)
-                        antes de llamar a cualquier endpoint protegido.
-                        
-                        **Credenciales demo:** `admin@serviclient.com` / `admin123`
+                        **ServiClient** es una aplicación web de gestión de clientes y mesa de ayuda
+                        orientada a empresas de servicios B2B. Integra administración de clientes,
+                        soporte con SLA, renovaciones, encuestas CSAT y seguimiento de Health Score.
+
+                        ### Módulos y rutas principales
+                        | Módulo                      | Ruta principal           |
+                        |-----------------------------|--------------------------|
+                        | Autenticación y registro    | `/login`, `/registro/**` |
+                        | Recuperación de contraseña  | `/olvide-password`       |
+                        | Verificación 2FA            | `/2fa/**`                |
+                        | Dashboard                   | `/dashboard`             |
+                        | Clientes y Cliente 360°     | `/clientes/**`           |
+                        | Servicios                   | `/servicios/**`          |
+                        | Mesa de ayuda / Tickets     | `/tickets/**`            |
+                        | Renovaciones                | `/renovaciones/**`       |
+                        | Agentes                     | `/agentes/**`            |
+                        | Perfil de usuario           | `/perfil/**`             |
+                        | Inicio de sesión del portal | `/portalusuario/login`   |
+                        | Portal del Cliente          | `/portal/mis-tickets`    |
+                        | Nueva incidencia            | `/portal/tickets/nuevo`  |
+
+                        ### Funcionalidades recientes
+                        - **Acceso interno:** autenticación en dos pasos (2FA) y recuperación de contraseña.
+                        - **Clientes:** vista 360°, contactos, Health Score y exportación a Excel.
+                        - **Tickets:** mensajes, notas internas, adjuntos, seguimiento y SLA.
+                        - **Renovaciones:** propuestas y contraofertas de contratos.
+                        - **Portal del Cliente:** encuestas CSAT, respuestas a renovaciones,
+                          consulta de tickets y cambio de contraseña.
+
+                        ### Rutas adicionales del portal
+                        - Encuestas CSAT: `/portal/mis-tickets/encuestas/responder`
+                        - Respuestas a renovaciones: `/portal/mis-tickets/renovaciones/{id}/responder`
+                        - Contraseña del portal: `/portal/cambiar-password-modal`
+
+                        ### Autenticación y permisos
+                        ServiClient utiliza **sesiones HTTP** de Spring Security mediante la cookie
+                        `JSESSIONID`. Los usuarios internos inician sesión en `/login` y completan
+                        la verificación en dos pasos (2FA) cuando corresponda. Los contactos
+                        externos utilizan el acceso separado del Portal del Cliente.
+
+                        Los endpoints protegidos exigen una sesión válida y los permisos del rol
+                        correspondiente. Las solicitudes que modifican datos están sujetas a
+                        protección CSRF; para probarlas desde Swagger se requiere un token válido.
+
+                        **Nota:** Swagger documenta rutas de Spring MVC, incluidas páginas HTML y
+                        acciones de formulario. No todos los endpoints devuelven JSON y algunos
+                        redirigen a otras páginas. La disponibilidad de una ruta en la documentación
+                        no implica permiso para ejecutarla.
                         """)
+                // Se conserva la versión declarada por el proyecto; actualizarla
+                // cuando el equipo establezca una nueva versión de publicación.
                 .version("1.0.0")
                 .contact(new Contact()
-                        .name("ServiClient Dev Team")
-                        .email("dev@serviclient.com")
-                        .url("https://serviclient.com"))
+                        .name("Equipo de desarrollo ServiClient")
+                        .url("https://github.com/dancaldas12/crm_helpdesk"))
                 .license(new License()
-                        .name("Uso Académico / MIT")
+                        .name("Uso académico / MIT")
                         .url("https://opensource.org/licenses/MIT"));
     }
 
-    /**
-     * Enlace a la documentación externa del proyecto (GitHub / Wiki).
-     *
-     * @return {@link ExternalDocumentation} con URL del repositorio
-     */
+    /** Repositorio actualizado del proyecto. */
     private ExternalDocumentation externalDocs() {
         return new ExternalDocumentation()
-                .description("Repositorio y Wiki del proyecto en GitHub")
-                .url("https://github.com/serviclient/crm-helpdesk");
+                .description("Repositorio y documentación del proyecto en GitHub")
+                .url("https://github.com/dancaldas12/crm_helpdesk");
     }
 
-    /**
-     * Esquema de seguridad basado en cookies de sesión (JSESSIONID).
-     * Compatible con la autenticación form-login de Spring Security.
-     *
-     * @return {@link SecurityScheme} de tipo API Key (cookie)
-     */
+    /** Autenticación basada en la cookie de sesión de Spring Security. */
     private SecurityScheme sessionCookieScheme() {
         return new SecurityScheme()
                 .type(SecurityScheme.Type.APIKEY)
                 .in(SecurityScheme.In.COOKIE)
                 .name("JSESSIONID")
-                .description(
-                        "Cookie de sesión HTTP generada por Spring Security tras el login exitoso. "
-                        + "El navegador la gestiona automáticamente al usar Swagger UI.");
+                .description("Cookie de sesión HTTP de Spring Security. "
+                        + "Para las rutas internas se requiere completar el inicio de sesión "
+                        + "y la verificación 2FA cuando corresponda. "
+                        + "El navegador gestiona la cookie de sesión.");
     }
 
-    /**
-     * Esquema para el token CSRF enviado en el header {@code X-CSRF-TOKEN}.
-     * Requerido por Spring Security en operaciones POST/PUT/DELETE.
-     *
-     * @return {@link SecurityScheme} de tipo API Key (header)
-     */
+    /** Token CSRF requerido por Spring Security para operaciones mutantes. */
     private SecurityScheme csrfScheme() {
         return new SecurityScheme()
                 .type(SecurityScheme.Type.APIKEY)
                 .in(SecurityScheme.In.HEADER)
                 .name("X-CSRF-TOKEN")
-                .description(
-                        "Token CSRF requerido por Spring Security para métodos HTTP mutantes "
-                        + "(POST, PUT, DELETE). Obtenible desde el atributo oculto `_csrf` en cualquier "
-                        + "formulario Thymeleaf renderizado por la aplicación.");
+                .description("Token CSRF utilizado para solicitudes que modifican información "
+                        + "(por ejemplo, POST, PUT y DELETE). Debe obtenerse de una sesión "
+                        + "válida; en los formularios Thymeleaf aparece como `_csrf`.");
     }
 }
