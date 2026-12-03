@@ -38,6 +38,15 @@ public class PerfilController {
     private final ITotpService totpService;
     private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
 
+    /**
+     * Muestra la vista de Mi Perfil con los datos del usuario autenticado y,
+     * si aún no tiene 2FA activo, el código QR para configurarlo.
+     *
+     * @param userDetails principal autenticado actual
+     * @param session     sesión HTTP para almacenar el secreto temporal de configuración 2FA
+     * @param model       modelo Thymeleaf
+     * @return vista {@code perfil/index}
+     */
     @GetMapping
     public String verPerfil(
             @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -63,6 +72,18 @@ public class PerfilController {
         return "perfil/index";
     }
 
+    /**
+     * Actualiza el nombre y apellido del usuario autenticado y refresca su
+     * {@link CustomUserDetails} en la sesión de Spring Security.
+     *
+     * @param userDetails        principal autenticado
+     * @param nombre             nuevo nombre
+     * @param apellido           nuevo apellido
+     * @param request            solicitud HTTP
+     * @param response           respuesta HTTP
+     * @param redirectAttributes atributos flash para notificaciones
+     * @return redirección a {@code /perfil}
+     */
     @PostMapping("/datos")
     public String actualizarDatos(
             @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -81,6 +102,19 @@ public class PerfilController {
         return "redirect:/perfil";
     }
 
+    /**
+     * Cambia la contraseña del usuario autenticado previa validación de su
+     * contraseña actual.
+     *
+     * @param userDetails        principal autenticado
+     * @param passwordActual     contraseña vigente del usuario
+     * @param nuevaPassword      nueva contraseña (mínimo 8 caracteres)
+     * @param confirmarPassword  confirmación de la nueva contraseña
+     * @param request            solicitud HTTP
+     * @param response           respuesta HTTP
+     * @param redirectAttributes atributos flash para notificaciones
+     * @return redirección a {@code /perfil}
+     */
     @PostMapping("/password")
     public String cambiarPassword(
             @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -102,6 +136,16 @@ public class PerfilController {
         return "redirect:/perfil";
     }
 
+    /**
+     * Activa la autenticación en dos pasos (2FA) desde Mi Perfil validando el
+     * código de 6 dígitos generado por Google Authenticator.
+     *
+     * @param userDetails        principal autenticado
+     * @param codigo             código TOTP de 6 dígitos
+     * @param session            sesión HTTP que contiene el secreto temporal
+     * @param redirectAttributes atributos flash para notificaciones
+     * @return redirección a {@code /perfil}
+     */
     @PostMapping("/activar-2fa")
     public String activar2fa(
             @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -120,6 +164,15 @@ public class PerfilController {
         return "redirect:/perfil";
     }
 
+    /**
+     * Desactiva el 2FA de la cuenta del usuario previa verificación de un código
+     * válido actual de Google Authenticator.
+     *
+     * @param userDetails        principal autenticado
+     * @param codigo             código TOTP de 6 dígitos vigente
+     * @param redirectAttributes atributos flash para notificaciones
+     * @return redirección a {@code /perfil}
+     */
     @PostMapping("/desactivar-2fa")
     public String desactivar2fa(
             @AuthenticationPrincipal CustomUserDetails userDetails,
