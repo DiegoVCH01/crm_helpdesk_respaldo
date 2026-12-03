@@ -395,6 +395,13 @@ public class AuthController {
 
   // ── Recuperación de Contraseña ────────────────────────────────────────────
 
+  /**
+   * Muestra el formulario para solicitar la recuperación de contraseña por correo.
+   *
+   * @param sent  presente tras enviar la solicitud de recuperación
+   * @param model modelo Thymeleaf
+   * @return vista {@code auth/olvide-password}
+   */
   @Operation(
       summary = "Solicitar recuperación de contraseña",
       description = "Muestra el formulario para ingresar el correo electrónico asociado.")
@@ -407,6 +414,14 @@ public class AuthController {
     return "auth/olvide-password";
   }
 
+  /**
+   * Genera el token de recuperación de contraseña y envía el enlace al correo
+   * usando {@code app.base-url} si está configurado o el origen del request.
+   *
+   * @param email   correo electrónico del usuario
+   * @param request solicitud HTTP entrante
+   * @return redirección a {@code /olvide-password?sent=true}
+   */
   @Operation(
       summary = "Enviar enlace de recuperación",
       description = "Genera el token de recuperación y envía el enlace al correo si existe.")
@@ -425,6 +440,14 @@ public class AuthController {
     return "redirect:/olvide-password?sent=true";
   }
 
+  /**
+   * Valida el token recibido por correo y muestra el formulario para establecer
+   * una nueva contraseña.
+   *
+   * @param token token de recuperación recibido en la URL
+   * @param model modelo Thymeleaf
+   * @return vista {@code auth/restablecer-password}
+   */
   @Operation(
       summary = "Formulario de nueva contraseña",
       description = "Valida el token recibido por correo y muestra el formulario de restablecimiento.")
@@ -437,6 +460,16 @@ public class AuthController {
     return "auth/restablecer-password";
   }
 
+  /**
+   * Procesa el restablecimiento de contraseña validando el token de un solo uso
+   * y actualizando la clave del usuario.
+   *
+   * @param token             token de recuperación
+   * @param nuevaPassword     nueva contraseña
+   * @param confirmarPassword confirmación de la nueva contraseña
+   * @param model             modelo Thymeleaf para errores
+   * @return redirección a {@code /login?reset=true} o vista de restablecimiento
+   */
   @Operation(
       summary = "Procesar restablecimiento de contraseña",
       description = "Actualiza la contraseña del usuario si el token es válido y no expiró.")

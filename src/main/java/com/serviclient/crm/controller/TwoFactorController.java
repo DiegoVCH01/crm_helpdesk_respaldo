@@ -37,6 +37,14 @@ public class TwoFactorController {
     private final LoginAccessLogger loginAccessLogger;
     private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
 
+    /**
+     * Muestra la pantalla de configuración inicial de 2FA con el código QR
+     * para vincular Google Authenticator.
+     *
+     * @param session sesión HTTP con la autenticación pendiente de 2FA
+     * @param model   modelo Thymeleaf para pasar el QR Base64 y la clave manual
+     * @return vista {@code auth/2fa-configurar} o redirección según estado
+     */
     @GetMapping("/configurar")
     public String mostrarConfiguracion(HttpSession session, Model model) {
         Authentication pendingAuth = obtenerAutenticacionPendiente(session);
@@ -64,6 +72,17 @@ public class TwoFactorController {
         return "auth/2fa-configurar";
     }
 
+    /**
+     * Valida el primer código TOTP generado por Google Authenticator, activa
+     * el 2FA en la cuenta del usuario y completa su inicio de sesión.
+     *
+     * @param codigo   código de 6 dígitos ingresado por el usuario
+     * @param session  sesión HTTP con el secreto temporal y autenticación pendiente
+     * @param request  solicitud HTTP entrante
+     * @param response respuesta HTTP saliente
+     * @param model    modelo Thymeleaf para mensajes de error
+     * @return redirección a {@code /dashboard} si es válido, o vista de configuración
+     */
     @PostMapping("/configurar")
     public String confirmarConfiguracion(
             @RequestParam("codigo") String codigo,
@@ -99,6 +118,14 @@ public class TwoFactorController {
         return "redirect:/dashboard";
     }
 
+    /**
+     * Muestra el formulario de verificación de 2FA para usuarios que ya tienen
+     * Google Authenticator configurado.
+     *
+     * @param session sesión HTTP con la autenticación pendiente
+     * @param model   modelo Thymeleaf con el correo del usuario
+     * @return vista {@code auth/2fa-verificar} o redirección según estado
+     */
     @GetMapping("/verificar")
     public String mostrarVerificacion(HttpSession session, Model model) {
         Authentication pendingAuth = obtenerAutenticacionPendiente(session);
@@ -120,6 +147,17 @@ public class TwoFactorController {
         return "auth/2fa-verificar";
     }
 
+    /**
+     * Valida el código TOTP de 6 dígitos ingresado y completa el inicio de sesión
+     * registrando el evento en el log de accesos.
+     *
+     * @param codigo   código de 6 dígitos de Google Authenticator
+     * @param session  sesión HTTP con la autenticación pendiente
+     * @param request  solicitud HTTP entrante
+     * @param response respuesta HTTP saliente
+     * @param model    modelo Thymeleaf para mensajes de error
+     * @return redirección a {@code /dashboard} si es válido, o vista de verificación
+     */
     @PostMapping("/verificar")
     public String verificarCodigo(
             @RequestParam("codigo") String codigo,
@@ -154,6 +192,13 @@ public class TwoFactorController {
         return "redirect:/dashboard";
     }
 
+    /**
+     * Cancela el flujo pendiente de 2FA limpiando los atributos temporales de sesión
+     * y redirige al login principal.
+     *
+     * @param session sesión HTTP actual
+     * @return redirección a {@code /login}
+     */
     @GetMapping("/cancelar")
     public String cancelar(HttpSession session) {
         limpiarSesion2fa(session);

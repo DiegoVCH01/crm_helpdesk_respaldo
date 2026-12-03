@@ -22,7 +22,7 @@
 
 | Módulo | Descripción Funcional |
 |---|---|
-| **Autenticación & Onboarding** | Inicio/cierre de sesión seguro y Wizard de registro en 3 pasos: Empresa ➔ Usuario Administrador ➔ Configuración de SLA, CSAT y Health Score. Incluye control de contraseña temporal obligatoria. |
+| **Autenticación, 2FA & Onboarding** | Inicio/cierre de sesión seguro con **Google Authenticator (2FA TOTP + QR)** obligatorio tras validar contraseña, recuperación de contraseña por correo (**Brevo API**) con tokens SHA-256 de 30 min, menú **Mi Perfil** (`/perfil`) y Wizard de registro en 3 pasos. |
 | **Dashboard Interactivo** | Panel de control ejecutivo en tiempo real con filtros temporales (7d, 30d, 90d, 1y, todo), gráficos interactivos (Chart.js), balance de tickets, satisfacción CSAT y panel de contratos por vencer. |
 | **Gestión de Clientes B2B** | Padrón de clientes con búsqueda predictiva, filtros por estado de salud, alta/edición/baja, exportación de reportes a Excel (.xlsx) y **Vista 360°** organizada en pestañas temáticas. |
 | **Directorio de Contactos** | Gestión de interlocutores comerciales y técnicos, designación de contacto principal y generación/restablecimiento de credenciales de autoservicio. |
@@ -44,7 +44,9 @@
 | **Framework Principal** | Spring Boot | 3.3.3 | Núcleo de la aplicación web, inyección de dependencias y autoconfiguración |
 | **Motor de Plantillas** | Thymeleaf + Extras | 3.1.2 / 3.3.3 | Renderizado del lado del servidor (SSR) con integración de directivas Spring Security 6 |
 | **Persistencia & ORM** | Spring Data JPA + Hibernate | 3.3.3 / 6.5 | Mapeo objeto-relacional y consultas optimizadas sobre 26 entidades y 26 repositorios |
-| **Seguridad Web** | Spring Security | 6.3.3 | Autenticación basada en sesiones, filtro de contraseñas temporales, roles y CSRF |
+| **Seguridad Web** | Spring Security | 6.3.3 | Autenticación basada en sesiones, **2FA TOTP**, filtro de contraseñas temporales, roles y CSRF |
+| **Códigos QR & 2FA** | ZXing (`core` / `javase`) | 3.5.3 | Generación local de códigos QR PNG Base64 para Google Authenticator (RFC 6238) |
+| **Correo Transaccional** | Brevo REST API / Spring Mail | v3 / 3.3.3 | Envío de enlaces de recuperación de contraseña con respaldo SMTP |
 | **Base de Datos** | MySQL Server | 8.0+ | Base de datos relacional principal con motor InnoDB y juego de caracteres UTF-8 |
 | **Base de Datos de Pruebas** | H2 Database | 2.2.x | Base de datos relacional en memoria para desarrollo local y pruebas de integración |
 | **Contenedores & Orquestación** | Docker & Docker Compose | Multi-Stage / Compose v2+ | Dockerfile multi-stage (builder/runtime), MySQL 8 aislado, volúmenes persistentes y sincronización por healthcheck |
@@ -72,17 +74,21 @@ com.serviclient.crm
 │       ├── CustomUserDetails.java         # Principal autenticado con empresaId y rol
 │       ├── CustomUserDetailsService.java  # Carga de credenciales desde UsuarioRepository
 │       ├── CambioPasswordObligatorioFilter.java # Interceptor de cambio de clave temporal
-│       └── SecurityConfig.java            # Reglas de rutas, sesiones, login y CSRF
+│       ├── LoginAccessLogger.java         # Auditoría de inicios de sesión en access_log_serviclient.log
+│       ├── TwoFactorConstants.java        # Constantes de sesión para el flujo 2FA
+│       └── SecurityConfig.java            # Reglas de rutas, 2FA, sesiones, login y CSRF
 ├── controller/                            # Controladores Spring MVC (@Controller)
 │   ├── AgenteController.java              # Gestión del equipo de soporte
-│   ├── AuthController.java                # Login y Wizard de registro en 3 pasos
+│   ├── AuthController.java                # Login, recuperación de contraseña y Wizard en 3 pasos
 │   ├── CambioPasswordController.java      # Flujo de cambio de clave obligatoria
 │   ├── ClienteController.java             # Padrón de clientes, Vista 360 y exportación
 │   ├── DashboardController.java           # Tablero ejecutivo interactivo
 │   ├── GlobalControllerAdvice.java        # Inyección de usuario y empresa a vistas
+│   ├── PerfilController.java              # Mi Perfil: datos, contraseña y activar/quitar 2FA
 │   ├── PortalTicketController.java        # Creación y consulta de tickets por clientes
 │   ├── RenovacionController.java          # Tablero de vencimientos y ARR en riesgo
 │   ├── TicketController.java              # Mesa de ayuda, SLA, notas y cierre CSAT
+│   ├── TwoFactorController.java           # Configuración QR y verificación TOTP (Google Authenticator)
 │   └── portalusuario/
 │       └── PortalUsuarioController.java   # Autenticación al portal de clientes
 ├── service/                               # Capa de negocio e interfaces públicas
@@ -91,9 +97,11 @@ com.serviclient.crm
 │   ├── IDashboardService.java / DashboardService.java
 │   ├── IEmpresaService.java / EmpresaService.java
 │   ├── IHealthScoreService.java / HealthScoreService.java
+│   ├── IPasswordResetService.java / PasswordResetService.java
 │   ├── IPortalTicketService.java / PortalTicketService.java
 │   ├── IRenovacionService.java / RenovacionService.java
 │   ├── ITicketService.java / TicketService.java
+│   ├── ITotpService.java / TotpService.java
 │   └── IUsuarioService.java / UsuarioService.java
 ├── repository/                            # 26 Repositorios Spring Data JPA
 │   ├── ClienteRepository.java / TicketRepository.java / RenovacionRepository.java
@@ -159,7 +167,7 @@ public class TicketService implements ITicketService {
 }
 ```
 
-Logback es el backend de logging por defecto de Spring Boot. Registra eventos de negocio (creacion de tickets, cambios de estado, errores de SLA) de manera estructurada, sin `System.out.println`.
+Logback es el backend de logging por defecto de Spring Boot. Registra eventos de negocio (creación de tickets, cambios de estado, errores de SLA) en `serviclient.log`, errores en `serviclient-error.log` y los inicios de sesión (exitosos y fallidos, con portal, usuario, roles e IP) en un archivo dedicado `access_log_serviclient.log` dentro de la carpeta persistente configurada en `LOGS_DIR` (`./logs` por defecto).
 
 ---
 
@@ -252,7 +260,7 @@ La aplicación soporta dos perfiles principales de base de datos:
          ddl-auto: update
    ```
 
-   **Variables de entorno soportadas:** `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `APP_PORT`, `SPRING_PROFILES_ACTIVE`.
+   **Variables de entorno soportadas:** `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `APP_PORT`, `SPRING_PROFILES_ACTIVE`, `APP_BASE_URL`, `BREVO_API_KEY`, `MAIL_FROM`, `MAIL_FROM_NAME`, `LOGS_DIR`, `UPTIME_KUMA_PORT`.
 
 2. **Perfil `dev` (Desarrollo Local en Memoria con H2):**
    Configurado en `src/main/resources/application-dev.yml`. Levanta una base de datos H2 en memoria (`jdbc:h2:mem:crm_helpdesk_db`) con consola web activa en `/h2-console`, ideal para probar o desarrollar sin requerir un servidor MySQL en ejecución.
