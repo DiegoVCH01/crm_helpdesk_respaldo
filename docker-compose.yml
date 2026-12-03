@@ -23,7 +23,7 @@ services:
     networks:
       - crm-network
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD || exit 1"]
+      test: [ "CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD || exit 1" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -65,7 +65,7 @@ services:
     networks:
       - crm-network
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health || exit 1"]
+      test: [ "CMD-SHELL", "curl -f http://localhost:8081/actuator/health || exit 1" ]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -91,7 +91,7 @@ services:
   sonar-db:
     image: postgres:17-alpine
     container_name: crm-helpdesk-sonar-db
-    profiles: ["sonar"]
+    profiles: [ "sonar" ]
     environment:
       POSTGRES_USER: sonar
       POSTGRES_PASSWORD: ${SONAR_DB_PASSWORD:-sonar_local_password}
@@ -101,7 +101,7 @@ services:
     networks:
       - crm-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sonar -d sonar"]
+      test: [ "CMD-SHELL", "pg_isready -U sonar -d sonar" ]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -109,7 +109,7 @@ services:
   sonarqube:
     image: sonarqube:26.11.0.134175-community
     container_name: crm-helpdesk-sonarqube
-    profiles: ["sonar"]
+    profiles: [ "sonar" ]
     depends_on:
       sonar-db:
         condition: service_healthy
