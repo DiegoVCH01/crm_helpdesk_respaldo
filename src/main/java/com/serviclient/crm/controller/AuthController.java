@@ -6,6 +6,7 @@ import com.serviclient.crm.config.security.CustomUserDetails;
 import com.serviclient.crm.service.IPasswordResetService;
 import com.serviclient.crm.service.IUsuarioService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import io.swagger.v3.oas.annotations.Operation;
@@ -68,6 +69,9 @@ public class AuthController {
   private final IEmpresaService empresaService;
   private final IUsuarioService usuarioService;
   private final IPasswordResetService passwordResetService;
+
+  @Value("${app.base-url:}")
+  private String appBaseUrl;
 
   /**
    * Inicializa el DTO de registro en la sesión si aún no existe. Spring lo reutiliza entre los 3
@@ -410,11 +414,13 @@ public class AuthController {
   public String procesarOlvidePassword(
       @RequestParam("email") String email, HttpServletRequest request) {
     String baseUrl =
-        ServletUriComponentsBuilder.fromRequestUri(request)
-            .replacePath(request.getContextPath())
-            .replaceQuery(null)
-            .build()
-            .toUriString();
+        (appBaseUrl != null && !appBaseUrl.isBlank())
+            ? appBaseUrl.trim().replaceAll("/+$", "")
+            : ServletUriComponentsBuilder.fromRequestUri(request)
+                .replacePath(request.getContextPath())
+                .replaceQuery(null)
+                .build()
+                .toUriString();
     passwordResetService.solicitarRecuperacion(email, baseUrl);
     return "redirect:/olvide-password?sent=true";
   }
