@@ -13,6 +13,7 @@ spring:
       max-request-size: 50MB
 
 app:
+  base-url: ${APP_BASE_URL:}
   mail:
     from: ${MAIL_FROM:no-reply@serviclient.com}
     from-name: ${MAIL_FROM_NAME:ServiClient CRM Helpdesk}
