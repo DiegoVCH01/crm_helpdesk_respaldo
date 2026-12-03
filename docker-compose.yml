@@ -42,6 +42,7 @@ services:
       - "${APP_PORT:-8080}:8080"
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-mysql}
+      MANAGEMENT_SERVER_PORT: "8081"
       DB_HOST: mysql
       DB_PORT: 3306
       DB_NAME: ${DB_NAME:-serviclient}
@@ -64,7 +65,7 @@ services:
     networks:
       - crm-network
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "curl -f http://localhost:8081/actuator/health || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
