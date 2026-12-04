@@ -1,6 +1,8 @@
 package com.serviclient.crm.service;
 
+import com.serviclient.crm.dto.PortalTicketDto;
 import com.serviclient.crm.dto.TicketDto;
+import com.serviclient.crm.entity.CuentaPortal;
 import com.serviclient.crm.entity.Ticket;
 import com.serviclient.crm.entity.TicketMensaje;
 import com.serviclient.crm.entity.Usuario;
@@ -11,6 +13,8 @@ import lombok.Builder;
 import lombok.Getter;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
 
 /**
  * Contrato de servicio para el ciclo de vida completo de tickets de soporte en la Mesa de Ayuda.
@@ -140,4 +144,27 @@ public interface ITicketService {
      * @throws org.springframework.web.server.ResponseStatusException si el ticket no existe
      */
     void cerrarTicket(Long ticketId, Boolean enviarCsat, String comentarioCierre, Usuario autor);
+
+    Ticket crearTicketDesdePortal(PortalTicketDto dto, CuentaPortal cuenta);
+
+    /**
+     * Contenedor inmutable con el recurso binario validado y metadatos seguros para respuesta HTTP.
+     */
+    record AdjuntoDescarga(
+            Resource recurso,
+            String nombreArchivoSeguro,
+            MediaType mediaType,
+            boolean previsualizable) {}
+
+    /**
+     * Valida la pertenencia multi-tenant y resuelve de forma segura un archivo adjunto del ticket.
+     *
+     * @param ticketId identificador del ticket
+     * @param adjuntoId identificador del adjunto
+     * @param empresaId identificador de la empresa autenticada
+     * @return datos y recurso listo para transmisión HTTP
+     * @throws org.springframework.web.server.ResponseStatusException si el ticket o adjunto no
+     *     existen, no pertenecen a la empresa o el archivo físico no está disponible
+     */
+    AdjuntoDescarga obtenerAdjuntoParaDescarga(Long ticketId, Long adjuntoId, Long empresaId);
 }

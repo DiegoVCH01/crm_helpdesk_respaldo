@@ -68,6 +68,13 @@ public class Usuario {
     @Column(name = "debe_cambiar_password", nullable = false)
     private Boolean debeCambiarPassword = false;
 
+    @Column(name = "totp_secret", length = 64)
+    private String totpSecret;
+
+    @Builder.Default
+    @Column(name = "totp_enabled", nullable = false)
+    private Boolean totpEnabled = false;
+
     @Builder.Default
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();

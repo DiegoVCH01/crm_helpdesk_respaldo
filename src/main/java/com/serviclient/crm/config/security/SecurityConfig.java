@@ -1,6 +1,8 @@
 package com.serviclient.crm.config.security;
 
+import com.serviclient.crm.entity.Usuario;
 import com.serviclient.crm.repository.UsuarioRepository;
+import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.security.servlet.PathRequest;
@@ -19,7 +21,10 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import com.serviclient.crm.repository.CuentaPortalRepository;
 import java.util.Collections;
 
@@ -55,6 +60,30 @@ import java.util.Collections;
 public class SecurityConfig {
 
     private final CustomUserDetailsService userDetailsService;
+    private final LoginAccessLogger loginAccessLogger;
+
+    /**
+     * Política CSP en modo Report-Only.
+     * <p>
+     * Se usa {@code Content-Security-Policy-Report-Only} porque la aplicación
+     * utiliza estilos inline y scripts inline de forma extensiva en las plantillas
+     * Thymeleaf, lo que impide una política restrictiva sin rediseño. Esta política
+     * permite monitorear violaciones en DevTools sin romper la aplicación.
+     * <p>
+     * Para pasar a modo enforced, cambiar el nombre del header a
+     * {@code Content-Security-Policy} una vez validadas las violaciones en staging.
+     */
+    private static final String CSP_REPORT_ONLY_POLICY =
+            "default-src 'self'; " +
+            "script-src 'self' 'unsafe-inline' cdn.tailwindcss.com cdnjs.cloudflare.com cdn.jsdelivr.net; " +
+            "style-src 'self' 'unsafe-inline' cdnjs.cloudflare.com fonts.googleapis.com; " +
+            "font-src 'self' cdnjs.cloudflare.com fonts.gstatic.com data:; " +
+            "img-src 'self' data:; " +
+            "connect-src 'self'; " +
+            "form-action 'self'; " +
+            "frame-ancestors 'self'; " +
+            "object-src 'none'; " +
+            "base-uri 'self'";
 
     /**
      * Bean del codificador de contraseñas utilizando el algoritmo seguro BCrypt.
@@ -133,6 +162,7 @@ public class SecurityConfig {
                         .usernameParameter("username")
                         .passwordParameter("password")
                         .successHandler((request, response, authentication) -> {
+                            loginAccessLogger.logSuccess("PORTAL_CLIENTE", authentication, request);
 
                             boolean debeCambiar = cuentaPortalRepository
                                     .findByEmail(authentication.getName())
@@ -142,18 +172,31 @@ public class SecurityConfig {
 
                             String destino = debeCambiar
                                     ? "/portalusuario/login"
-                                    : "/portal/tickets/nuevo";
+                                    : "/portal/mis-tickets";
 
                             response.sendRedirect(request.getContextPath() + destino);
                         })
-                        .failureUrl("/portalusuario/login?error=true")
+                        .failureHandler((request, response, exception) -> {
+                            loginAccessLogger.logFailure("PORTAL_CLIENTE", request.getParameter("username"), exception,
+                                    request);
+                            response.sendRedirect(request.getContextPath() + "/portalusuario/login?error=true");
+                        })
                         .permitAll())
                 .logout(logout -> logout
                         .logoutUrl("/portalusuario/logout")
                         .logoutSuccessUrl("/portalusuario/login?logout=true")
                         .invalidateHttpSession(true)
                         .deleteCookies("JSESSIONID")
-                        .permitAll());
+                        .permitAll())
+                .headers(headers -> {
+                    headers.httpStrictTransportSecurity(hsts -> hsts
+                            .maxAgeInSeconds(31536000)
+                            .includeSubDomains(false)
+                    );
+                    headers.addHeaderWriter(new StaticHeadersWriter(
+                            "Content-Security-Policy", CSP_REPORT_ONLY_POLICY
+                    ));
+                });
 
         http.addFilterAfter(
                 new CambioPasswordPortalFilter(cuentaPortalRepository),
@@ -181,15 +224,23 @@ public class SecurityConfig {
         http.authenticationManager(
                 new ProviderManager(
                         Collections.singletonList(adminAuthenticationProvider())));
-        http.csrf(csrf -> csrf.ignoringRequestMatchers("/h2-console/**"))
-                .headers(headers -> headers.frameOptions(frameOptions -> frameOptions.sameOrigin()))
+        http.headers(headers -> {
+                    headers.frameOptions(frameOptions -> frameOptions.sameOrigin());
+                    headers.httpStrictTransportSecurity(hsts -> hsts
+                            .maxAgeInSeconds(31536000)
+                            .includeSubDomains(false)
+                    );
+                    headers.addHeaderWriter(new StaticHeadersWriter(
+                            "Content-Security-Policy", CSP_REPORT_ONLY_POLICY
+                    ));
+                })
                 .authorizeHttpRequests(
                         auth -> auth.requestMatchers(PathRequest.toStaticResources().atCommonLocations())
                                 .permitAll()
                                 .requestMatchers(
                                         "/css/**", "/js/**", "/img/**", "/images/**", "/webjars/**", "/favicon.ico")
                                 .permitAll()
-                                .requestMatchers("/login", "/registro/**", "/h2-console/**")
+                                .requestMatchers("/login", "/registro/**", "/olvide-password", "/restablecer-password", "/2fa/**", "/actuator/health")
                                 .permitAll()
                                 .requestMatchers("/portalusuario/**")
                                 .permitAll()
@@ -232,16 +283,54 @@ public class SecurityConfig {
 
                                 .requestMatchers("/agentes/**")
                                 .hasRole("ADMIN")
+                                .requestMatchers("/servicios", "/servicios/**")
+                                .hasRole("ADMIN")
                                 .anyRequest()
                                 .authenticated())
                 .formLogin(
-                        form -> form.loginPage("/login")
-                                .loginProcessingUrl("/login")
-                                .usernameParameter("email")
-                                .passwordParameter("password")
-                                .defaultSuccessUrl("/dashboard", true)
-                                .failureUrl("/login?error=true")
-                                .permitAll())
+                        form -> {
+                            SavedRequestAwareAuthenticationSuccessHandler adminSuccessHandler =
+                                    new SavedRequestAwareAuthenticationSuccessHandler();
+                            adminSuccessHandler.setDefaultTargetUrl("/dashboard");
+                            adminSuccessHandler.setAlwaysUseDefaultTargetUrl(true);
+
+                            form.loginPage("/login")
+                                    .loginProcessingUrl("/login")
+                                    .usernameParameter("email")
+                                    .passwordParameter("password")
+                                    .successHandler((request, response, authentication) -> {
+                                        CustomUserDetails principal = (CustomUserDetails) authentication.getPrincipal();
+                                        Usuario usuario = usuarioRepository.findById(principal.getId()).orElse(null);
+
+                                        if (usuario != null && Boolean.TRUE.equals(usuario.getDebeCambiarPassword())) {
+                                            loginAccessLogger.logSuccess("ADMIN", authentication, request);
+                                            adminSuccessHandler.onAuthenticationSuccess(request, response, authentication);
+                                            return;
+                                        }
+
+                                        HttpSession session = request.getSession(true);
+                                        session.setAttribute(TwoFactorConstants.PENDING_2FA_AUTH, authentication);
+                                        session.removeAttribute(TwoFactorConstants.PENDING_2FA_SETUP_SECRET);
+
+                                        SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
+                                        logoutHandler.setInvalidateHttpSession(false);
+                                        logoutHandler.logout(request, response, authentication);
+
+                                        boolean totpConfigurado = usuario != null
+                                                && Boolean.TRUE.equals(usuario.getTotpEnabled())
+                                                && usuario.getTotpSecret() != null
+                                                && !usuario.getTotpSecret().isBlank();
+
+                                        String destino2fa = totpConfigurado ? "/2fa/verificar" : "/2fa/configurar";
+                                        response.sendRedirect(request.getContextPath() + destino2fa);
+                                    })
+                                    .failureHandler((request, response, exception) -> {
+                                        loginAccessLogger.logFailure("ADMIN", request.getParameter("email"), exception,
+                                                request);
+                                        response.sendRedirect(request.getContextPath() + "/login?error=true");
+                                    })
+                                    .permitAll();
+                        })
                 .logout(
                         logout -> logout
                                 .logoutUrl("/logout")

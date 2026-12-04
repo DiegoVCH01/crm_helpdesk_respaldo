@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Configurar Google Authenticator - ServiClient</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}" />
+</head>
+
+<body style="background-color: #f8fafc">
+    <div class="auth-wrapper">
+        <div class="auth-card auth-card--compact">
+            <div class="auth-header">
+                <div class="auth-logo">
+                    <img th:src="@{/img/logo-icono.png}" alt="ServiClient" />
+                </div>
+                <h1 class="auth-title">Configurar 2FA</h1>
+                <p class="auth-subtitle">Escanea el código QR con Google Authenticator para proteger tu cuenta</p>
+            </div>
+
+            <div class="auth-body">
+                <div th:if="${errorMessage != null}" style="
+                            background-color: #fef2f2;
+                            border: 1px solid #fecaca;
+                            color: #991b1b;
+                            padding: 12px 16px;
+                            border-radius: 8px;
+                            font-weight: 500;
+                            font-size: 13.5px;
+                            margin-bottom: 16px;
+                        ">
+                    <span th:text="${errorMessage}"></span>
+                </div>
+
+                <div style="text-align: center; margin-bottom: 16px;">
+                    <div style="
+                                display: inline-block;
+                                padding: 10px;
+                                background: #ffffff;
+                                border: 1px solid #e2e8f0;
+                                border-radius: 12px;
+                            ">
+                        <img th:src="${qrDataUri}" alt="Código QR de Google Authenticator"
+                            style="display: block; width: 180px; height: 180px;" />
+                    </div>
+                    <p style="margin: 10px 0 4px; font-size: 12px; color: #64748b;">
+                        ¿No puedes escanear el QR? Ingresa esta clave manualmente:
+                    </p>
+                    <code th:text="${secretoManual}" style="
+                                display: inline-block;
+                                background: #f1f5f9;
+                                color: #0f172a;
+                                padding: 5px 10px;
+                                border-radius: 6px;
+                                font-size: 12px;
+                                letter-spacing: 0.06em;
+                                word-break: break-all;
+                            "></code>
+                </div>
+
+                <form th:action="@{/2fa/configurar}" method="post">
+                    <div class="form-group">
+                        <label for="codigo" class="form-label">Código de 6 dígitos</label>
+                        <input type="text" id="codigo" name="codigo" class="form-input" placeholder="000000"
+                            inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code"
+                            style="text-align: center; letter-spacing: 0.25em; font-size: 18px; font-weight: 600;"
+                            required autofocus />
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" style="width: 100%; padding: 11px; font-size: 15px">
+                        Activar e ingresar
+                    </button>
+                </form>
+
+                <div style="margin-top: 16px; text-align: center; font-size: 13.5px;">
+                    <a th:href="@{/2fa/cancelar}" style="color: var(--color-primary); text-decoration: none; font-weight: 600;">
+                        &larr; Volver al inicio de sesión
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>

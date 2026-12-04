@@ -9,7 +9,15 @@ dependency-reduced-pom.xml
 buildNumber.properties
 .mvn/timing.properties
 .mvn/wrapper/maven-wrapper.jar
-src/main/resources/application-mysql.yml
+
+# OWASP Dependency-Check — reportes generados (en target/, ya cubierto por target/)
+# El archivo de supresiones SÍ se versiona si existe
+dependency-check-suppressions.xml.bak
+
+# Environment variables (contienen credenciales — NUNCA versionar)
+.env
+.env.local
+.env.*.local
 
 # IDEs and Editors
 .idea/
@@ -32,3 +40,18 @@ Thumbs.db
 
 logs/
 *.log
+uploads/
+
+# Allure Commandline (distribución local)
+.allure/
+
+# Reportes Allure generados fuera de target
+allure-results/
+allure-report/
+
+# Reportes locales de pruebas
+.reportes-locales/
+
+# SonarQube / SonarScanner cache local
+.sonar/
+sonar/

@@ -1,39 +1,57 @@
 <!DOCTYPE html>
-<html lang="es" xmlns:th="http://www.thymeleaf.org" 
-      th:replace="~{layout/base :: layout(${ticket.codigo}, 'tickets', ~{::section})}">
+<html lang="es" xmlns:th="http://www.thymeleaf.org"
+    th:replace="~{layout/base :: layout(${ticket.codigo}, 'tickets', ~{::section})}">
+
 <head>
     <title>Detalle del Ticket - ServiClient</title>
 </head>
+
 <body>
     <section>
         <!-- Ticket Header Info Card -->
         <div class="table-card" style="padding: 24px; margin-bottom: 24px;">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
                 <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-                    <span style="background-color: #F1F5F9; color: var(--color-text-muted); padding: 4px 10px; border-radius: var(--radius-sm); font-weight: 800; font-size: 13px;" th:text="${ticket.codigo}">TK-4029</span>
-                    <h1 style="font-size: 22px; font-weight: 800; color: var(--color-text-main);" th:text="${ticket.asunto}">Error al acceder al sistema</h1>
+                    <span
+                        style="background-color: #F1F5F9; color: var(--color-text-muted); padding: 4px 10px; border-radius: var(--radius-sm); font-weight: 800; font-size: 13px;"
+                        th:text="${ticket.codigo}">TK-4029</span>
+                    <h1 style="font-size: 22px; font-weight: 800; color: var(--color-text-main);"
+                        th:text="${ticket.asunto}">Error al acceder al sistema</h1>
                 </div>
 
                 <div style="display: flex; align-items: center; gap: 10px;">
-                    <span class="badge" th:classappend="${ticket.prioridad.cssClass}" style="padding: 6px 14px; font-size: 13px;" th:text="${ticket.prioridad.etiqueta + ' Prioridad'}">
+                    <span class="badge" th:classappend="${ticket.prioridad.cssClass}"
+                        style="padding: 6px 14px; font-size: 13px;"
+                        th:text="${ticket.prioridad.etiqueta + ' Prioridad'}">
                         Alta Prioridad
                     </span>
-                    <span class="badge" th:classappend="${ticket.estado.cssClass}" style="padding: 6px 14px; font-size: 13px; font-weight: 700;" th:text="${ticket.estado.etiqueta}">
+                    <span class="badge" th:classappend="${ticket.estado.cssClass}"
+                        style="padding: 6px 14px; font-size: 13px; font-weight: 700;"
+                        th:text="${ticket.estado.etiqueta}">
                         En Progreso
                     </span>
                 </div>
             </div>
 
-            <div style="display: flex; align-items: center; gap: 20px; font-size: 13.5px; color: var(--color-text-muted); flex-wrap: wrap;">
-                <span><strong>Cliente:</strong> <span th:text="${ticket.cliente != null ? ticket.cliente.nombreComercial : '-'}">NovaTech</span></span>
+            <div
+                style="display: flex; align-items: center; gap: 20px; font-size: 13.5px; color: var(--color-text-muted); flex-wrap: wrap;">
+                <span><strong>Cliente:</strong> <span
+                        th:text="${ticket.cliente != null ? ticket.cliente.nombreComercial : '-'}">NovaTech</span></span>
                 <span>•</span>
-                <span><strong>Contacto:</strong> <span th:text="${ticket.contacto != null ? ticket.contacto.nombre : (ticket.cliente != null and ticket.cliente.contactoPrincipal != null ? ticket.cliente.contactoPrincipal.nombre : '-')}">Laura M.</span></span>
+                <span><strong>Contacto:</strong> <span
+                        th:text="${ticket.contacto != null ? ticket.contacto.nombre : (ticket.cliente != null and ticket.cliente.contactoPrincipal != null ? ticket.cliente.contactoPrincipal.nombre : '-')}">Laura
+                        M.</span></span>
                 <span>•</span>
-                <span><strong>Agente:</strong> <span th:text="${ticket.agente != null ? ticket.agente.nombreCompleto : 'Sin asignar'}">Carlos R.</span></span>
+                <span><strong>Agente:</strong> <span
+                        th:text="${ticket.agente != null ? ticket.agente.nombreCompleto : 'Sin asignar'}">Carlos
+                        R.</span></span>
                 <span>•</span>
-                <span><strong>Categoría:</strong> <span th:text="${ticket.categoria.etiqueta}">Soporte Técnico</span></span>
+                <span><strong>Categoría:</strong> <span th:text="${ticket.categoria.etiqueta}">Soporte
+                        Técnico</span></span>
                 <span>•</span>
-                <span><strong>Fecha de creación:</strong> <span th:text="${#temporals.format(ticket.fechaCreacion, 'dd MMM, yyyy HH:mm')}">12 Nov, 2026</span></span>
+                <span><strong>Fecha de creación:</strong> <span
+                        th:text="${#temporals.format(ticket.fechaCreacion, 'dd MMM, yyyy HH:mm')}">12 Nov,
+                        2026</span></span>
             </div>
         </div>
 
@@ -41,25 +59,31 @@
         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 24px;">
             <div class="metric-card">
                 <div class="metric-card-label">PRIMERA RESPUESTA</div>
-                <div style="font-size: 20px; font-weight: 800; margin-bottom: 6px;" th:text="'Objetivo: ' + ${ticket.empresa.slaPrimerRespuestaHoras != null ? ticket.empresa.slaPrimerRespuestaHoras : 2} + 'h'">
+                <div style="font-size: 20px; font-weight: 800; margin-bottom: 6px;"
+                    th:text="'Objetivo: ' + ${ticket.empresa.slaPrimerRespuestaHoras != null ? ticket.empresa.slaPrimerRespuestaHoras : 2} + 'h'">
                     Objetivo: 4h
                 </div>
-                <div style="font-size: 13px; font-weight: 700; color: #059669;" th:if="${ticket.primeraRespuestaCumplida}">
+                <div style="font-size: 13px; font-weight: 700; color: #059669;"
+                    th:if="${ticket.primeraRespuestaCumplida}">
                     ✓ Cumplido
                 </div>
-                <div style="font-size: 13px; font-weight: 700; color: #D97706;" th:unless="${ticket.primeraRespuestaCumplida}">
+                <div style="font-size: 13px; font-weight: 700; color: #D97706;"
+                    th:unless="${ticket.primeraRespuestaCumplida}">
                     Pendiente de respuesta
                 </div>
             </div>
 
             <div class="metric-card">
                 <div class="metric-card-label">TIEMPO DE RESOLUCIÓN</div>
-                <div style="font-size: 20px; font-weight: 800; margin-bottom: 6px;" th:text="'Establecido: ' + ${ticket.empresa.slaResolucionHoras != null ? ticket.empresa.slaResolucionHoras : 24} + 'h'">
+                <div style="font-size: 20px; font-weight: 800; margin-bottom: 6px;"
+                    th:text="'Establecido: ' + ${ticket.empresa.slaResolucionHoras != null ? ticket.empresa.slaResolucionHoras : 24} + 'h'">
                     Establecido: 24h
                 </div>
                 <div style="display: flex; gap: 16px; font-size: 12.5px; color: var(--color-text-muted);">
-                    <span><strong>Transcurrido:</strong> <span th:text="${ticket.tiempoTranscurridoFormateado}">12h 15m</span></span>
-                    <span><strong>Restante:</strong> <span th:text="${ticket.tiempoRestanteFormateado}">11h 45m</span></span>
+                    <span><strong>Transcurrido:</strong> <span th:text="${ticket.tiempoTranscurridoFormateado}">12h
+                            15m</span></span>
+                    <span><strong>Restante:</strong> <span th:text="${ticket.tiempoRestanteFormateado}">11h
+                            45m</span></span>
                 </div>
             </div>
 
@@ -67,9 +91,12 @@
                 <div class="metric-card-label">ESTADO SLA</div>
                 <div style="display: flex; align-items: center; gap: 12px; margin-top: 8px;">
                     <div class="health-bar-bg" style="width: 100px;">
-                        <div class="health-bar-fill" th:style="'width: ' + ${ticket.fueraDeSla ? '100' : '65'} + '%;'" th:classappend="${ticket.fueraDeSla ? 'fill-red' : 'fill-green'}"></div>
+                        <div class="health-bar-fill" th:style="'width: ' + ${ticket.fueraDeSla ? '100' : '65'} + '%;'"
+                            th:classappend="${ticket.fueraDeSla ? 'fill-red' : 'fill-green'}"></div>
                     </div>
-                    <span style="font-weight: 800; font-size: 15px;" th:classappend="${ticket.fueraDeSla ? 'text-riesgo' : 'text-saludable'}" th:text="${ticket.estadoSlaTexto}">
+                    <span style="font-weight: 800; font-size: 15px;"
+                        th:classappend="${ticket.fueraDeSla ? 'text-riesgo' : 'text-saludable'}"
+                        th:text="${ticket.estadoSlaTexto}">
                         ✓ Saludable
                     </span>
                 </div>
@@ -79,51 +106,154 @@
         <!-- Two Column Main Layout: Chat Conversation (Left) & Actions/Notes/History (Right) -->
         <div style="display: grid; grid-template-columns: 2fr 1.1fr; gap: 24px; align-items: flex-start;">
             <!-- Left: Conversación con el Cliente -->
-            <div class="table-card">
-                <div style="padding: 20px 24px; border-bottom: 1px solid var(--color-border); display: flex; justify-content: space-between; align-items: center;">
-                    <h2 style="font-size: 17px; font-weight: 800;">Conversación con el Cliente</h2>
-                    <button style="background: none; border: none; cursor: pointer; color: var(--color-text-muted); font-size: 18px;">•••</button>
-                </div>
+            <!-- Left Column: Conversación con el Cliente + Archivos Adjuntos -->
+            <div style="display: flex; flex-direction: column; gap: 20px;">
+                <!-- Conversación con el Cliente -->
+                <div class="table-card">
+                    <div
+                        style="padding: 20px 24px; border-bottom: 1px solid var(--color-border); display: flex; justify-content: space-between; align-items: center;">
+                        <h2 style="font-size: 17px; font-weight: 800;">Conversación con el Cliente</h2>
+                        <button type="button"
+                            style="background: none; border: none; cursor: pointer; color: var(--color-text-muted); font-size: 18px;"
+                            aria-label="Opciones de conversación">•••</button>
+                    </div>
 
-                <!-- Chat Feed -->
-                <div class="conversation-container">
-                    <div th:each="msg : ${ticket.mensajes}" th:if="${!msg.esNotaInterna}" class="chat-bubble" th:classappend="${msg.esAgente ? 'from-agent' : 'from-client'}">
-                        <div class="avatar-circle" style="width: 34px; height: 34px; font-size: 12px; flex-shrink: 0;" th:text="${msg.iniciales}">
-                            LM
-                        </div>
-                        <div>
-                            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 12px; color: var(--color-text-muted);" th:styleappend="${msg.esAgente ? 'justify-content: flex-end;' : ''}">
-                                <strong th:text="${msg.remitenteNombre}">Laura M.</strong>
-                                <span th:text="${#temporals.format(msg.fechaCreacion, 'HH:mm a')}">09:41 AM</span>
+                    <!-- Chat Feed -->
+                    <div id="chatMensajes" class="conversation-container" style="max-height: 400px; min-height: 230px;
+                            overflow-y: auto; overscroll-behavior: contain;">
+                        <div th:each="msg : ${ticket.mensajes}" th:if="${!msg.esNotaInterna}" class="chat-bubble"
+                            th:classappend="${msg.esAgente ? 'from-agent' : 'from-client'}">
+                            <div class="avatar-circle"
+                                style="width: 34px; height: 34px; font-size: 12px; flex-shrink: 0;"
+                                th:text="${msg.iniciales}">
+                                LM
                             </div>
-                            <div class="bubble-content" th:text="${msg.contenido}">
-                                Hola, desde esta mañana no podemos acceder al panel principal del sistema...
+                            <div>
+                                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 12px; color: var(--color-text-muted);"
+                                    th:styleappend="${msg.esAgente ? 'justify-content: flex-end;' : ''}">
+                                    <strong th:text="${msg.remitenteNombre}">Laura M.</strong>
+                                    <span th:text="${#temporals.format(msg.fechaCreacion, 'HH:mm a')}">09:41 AM</span>
+                                </div>
+                                <div class="bubble-content" th:text="${msg.contenido}">
+                                    Hola, desde esta mañana no podemos acceder al panel principal del sistema...
+                                </div>
                             </div>
                         </div>
                     </div>
+
+                    <!-- Reply Box -->
+                    <div
+                        style="padding: 20px 24px; border-top: 1px solid var(--color-border); background-color: #FAFAFA;">
+                        <form th:action="@{/tickets/{id}/mensajes(id=${ticket.id})}" method="post">
+                            <input type="hidden" name="esNotaInterna" value="false">
+                            <div class="form-group" style="margin-bottom: 12px;">
+                                <textarea name="contenido" class="form-textarea" rows="3"
+                                    placeholder="Responder al cliente..." required></textarea>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <button type="button"
+                                    style="background: none; border: none; cursor: pointer; color: var(--color-text-muted);"
+                                    aria-label="Adjuntar archivo">
+                                    <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor"
+                                        stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                            d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+                                    </svg>
+                                </button>
+                                <button type="submit" class="btn btn-primary"
+                                    style="padding: 8px 20px; font-size: 13.5px;">
+                                    <span>Enviar</span>
+                                    <svg style="width: 14px; height: 14px;" fill="currentColor" viewBox="0 0 20 20">
+                                        <path
+                                            d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
                 </div>
 
-                <!-- Reply Box -->
-                <div style="padding: 20px 24px; border-top: 1px solid var(--color-border); background-color: #FAFAFA;">
-                    <form th:action="@{/tickets/{id}/mensajes(id=${ticket.id})}" method="post">
-                        <input type="hidden" name="esNotaInterna" value="false">
-                        <div class="form-group" style="margin-bottom: 12px;">
-                            <textarea name="contenido" class="form-textarea" rows="3" placeholder="Responder al cliente..." required></textarea>
+                <!-- Archivos Adjuntos del Cliente -->
+                <div id="bloqueAdjuntosTicket" class="table-card" style="padding: 20px 24px;">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--color-border);">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <svg style="width: 18px; height: 18px; color: #4F46E5; flex-shrink: 0;" fill="none"
+                                stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+                            </svg>
+                            <h3 style="font-size: 16px; font-weight: 800; color: var(--color-text-main);">
+                                Archivos adjuntos del cliente
+                            </h3>
                         </div>
-                        <div style="display: flex; justify-content: space-between; align-items: center;">
-                            <button type="button" style="background: none; border: none; cursor: pointer; color: var(--color-text-muted);">
-                                <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
-                                </svg>
-                            </button>
-                            <button type="submit" class="btn btn-primary" style="padding: 8px 20px; font-size: 13.5px;">
-                                <span>Enviar</span>
-                                <svg style="width: 14px; height: 14px;" fill="currentColor" viewBox="0 0 20 20">
-                                    <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
-                                </svg>
-                            </button>
+                        <span
+                            style="background-color: #EEF2FF; color: #4338CA; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;"
+                            th:text="${(ticket.adjuntos != null ? ticket.adjuntos.size() : 0) + ' archivo(s)'}">
+                            0 archivo(s)
+                        </span>
+                    </div>
+
+                    <!-- Estado vacío -->
+                    <div th:if="${#lists.isEmpty(ticket.adjuntos)}"
+                        style="padding: 24px 16px; text-align: center; color: var(--color-text-muted); font-size: 13px; background-color: #F8FAFC; border: 1px dashed var(--color-border); border-radius: var(--radius-sm);">
+                        El cliente aún no ha enviado archivos adjuntos en este ticket.
+                    </div>
+
+                    <!-- Lista de archivos -->
+                    <div th:if="${!#lists.isEmpty(ticket.adjuntos)}"
+                        style="display: flex; flex-direction: column; gap: 10px;">
+                        <div th:each="adj : ${ticket.adjuntos}"
+                            style="display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background-color: #F8FAFC; flex-wrap: wrap;">
+                            <div style="display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1;">
+                                <div style="width: 38px; height: 38px; border-radius: var(--radius-sm); background-color: #EEF2FF; color: #4338CA; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; flex-shrink: 0;"
+                                    th:text="${adj.extensionMayuscula}">
+                                    PDF
+                                </div>
+                                <div style="min-width: 0;">
+                                    <div style="font-size: 13.5px; font-weight: 700; color: var(--color-text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
+                                        th:text="${adj.nombreArchivo}" th:title="${adj.nombreArchivo}">
+                                        captura-error.png
+                                    </div>
+                                    <div
+                                        style="font-size: 12px; color: var(--color-text-muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px;">
+                                        <span th:text="${adj.tamanoFormateado}">240 KB</span>
+                                        <span th:if="${adj.createdAt != null}">•</span>
+                                        <span th:if="${adj.createdAt != null}"
+                                            th:text="${#temporals.format(adj.createdAt, 'dd MMM yyyy, HH:mm')}">
+                                            28 Nov 2026, 18:10
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+                                <a th:href="@{/tickets/{ticketId}/adjuntos/{adjuntoId}(ticketId=${ticket.id}, adjuntoId=${adj.id})}"
+                                    target="_blank" rel="noopener noreferrer" class="btn btn-secondary"
+                                    style="padding: 6px 12px; font-size: 12.5px; text-decoration: none;">
+                                    <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor"
+                                        stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                            d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                    </svg>
+                                    <span>Ver</span>
+                                </a>
+
+                                <a th:href="@{/tickets/{ticketId}/adjuntos/{adjuntoId}(ticketId=${ticket.id}, adjuntoId=${adj.id}, descargar=true)}"
+                                    class="btn btn-secondary"
+                                    style="padding: 6px 12px; font-size: 12.5px; text-decoration: none;">
+                                    <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor"
+                                        stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                            d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                    </svg>
+                                    <span>Descargar</span>
+                                </a>
+                            </div>
                         </div>
-                    </form>
+                    </div>
                 </div>
             </div>
 
@@ -133,23 +263,33 @@
                 <div class="table-card" style="padding: 20px;">
                     <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 16px;">Acciones</h3>
                     <div style="display: flex; flex-direction: column; gap: 10px;">
-                        <button type="button" class="btn btn-secondary" data-modal-target="modalAsignarAgente" style="justify-content: flex-start; width: 100%;">
-                            <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                        <button type="button" class="btn btn-secondary" data-modal-target="modalAsignarAgente"
+                            style="justify-content: flex-start; width: 100%;">
+                            <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
                             </svg>
                             <span>Asignar Agente</span>
                         </button>
 
-                        <button type="button" class="btn btn-secondary" data-modal-target="modalCambiarEstado" style="justify-content: flex-start; width: 100%;">
-                            <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                        <button type="button" class="btn btn-secondary" data-modal-target="modalCambiarEstado"
+                            style="justify-content: flex-start; width: 100%;">
+                            <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
                             </svg>
                             <span>Cambiar Estado/Prioridad</span>
                         </button>
 
-                        <button type="button" class="btn btn-secondary" data-modal-target="modalCerrarTicket" style="justify-content: flex-start; width: 100%;" th:if="${ticket.estado.name() != 'CERRADO'}">
-                            <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        <button type="button" class="btn btn-secondary" data-modal-target="modalCerrarTicket"
+                            style="justify-content: flex-start; width: 100%;"
+                            th:if="${ticket.estado.name() != 'CERRADO'}">
+                            <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
                             <span>Cerrar Ticket</span>
                         </button>
@@ -158,27 +298,37 @@
 
                 <!-- Comentario Interno Card (Yellow style matching prototype) -->
                 <div class="table-card" style="padding: 20px; background-color: #FEFCE8; border-color: #FEF08A;">
-                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px; color: #854D0E; font-weight: 700; font-size: 14px;">
-                        <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                    <div
+                        style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px; color: #854D0E; font-weight: 700; font-size: 14px;">
+                        <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                         </svg>
                         <span>Comentario Interno</span>
                     </div>
 
                     <form th:action="@{/tickets/{id}/mensajes(id=${ticket.id})}" method="post">
                         <input type="hidden" name="esNotaInterna" value="true">
-                        <textarea name="contenido" class="form-textarea" rows="3" placeholder="Añadir nota visible solo para agentes..." style="background-color: #FFFFFF; border-color: #FDE047; font-size: 13px;" required></textarea>
+                        <textarea name="contenido" class="form-textarea" rows="3"
+                            placeholder="Añadir nota visible solo para agentes..."
+                            style="background-color: #FFFFFF; border-color: #FDE047; font-size: 13px;"
+                            required></textarea>
                         <div style="display: flex; justify-content: flex-end; margin-top: 10px;">
-                            <button type="submit" class="btn btn-secondary" style="padding: 6px 14px; font-size: 12.5px; background: #FFFFFF;">Guardar Nota</button>
+                            <button type="submit" class="btn btn-secondary"
+                                style="padding: 6px 14px; font-size: 12.5px; background: #FFFFFF;">Guardar Nota</button>
                         </div>
                     </form>
 
                     <!-- Existing internal notes list -->
                     <div style="margin-top: 16px; display: flex; flex-direction: column; gap: 8px;">
-                        <div th:each="msg : ${ticket.mensajes}" th:if="${msg.esNotaInterna}" style="background-color: #FFFFFF; border: 1px solid #FEF08A; border-radius: var(--radius-sm); padding: 10px; font-size: 12.5px;">
-                            <div style="display: flex; justify-content: space-between; font-weight: 700; color: #854D0E; margin-bottom: 4px;">
+                        <div th:each="msg : ${ticket.mensajes}" th:if="${msg.esNotaInterna}"
+                            style="background-color: #FFFFFF; border: 1px solid #FEF08A; border-radius: var(--radius-sm); padding: 10px; font-size: 12.5px;">
+                            <div
+                                style="display: flex; justify-content: space-between; font-weight: 700; color: #854D0E; margin-bottom: 4px;">
                                 <span th:text="${msg.remitenteNombre}">Carlos R.</span>
-                                <span style="font-size: 11px; color: var(--color-text-muted);" th:text="${#temporals.format(msg.fechaCreacion, 'dd/MM HH:mm')}">12/11 10:30</span>
+                                <span style="font-size: 11px; color: var(--color-text-muted);"
+                                    th:text="${#temporals.format(msg.fechaCreacion, 'dd/MM HH:mm')}">12/11 10:30</span>
                             </div>
                             <p style="color: var(--color-text-main);" th:text="${msg.contenido}">Nota interna...</p>
                         </div>
@@ -188,16 +338,23 @@
                 <!-- Historial del Ticket Card -->
                 <div class="table-card" style="padding: 20px;">
                     <h3 style="font-size: 16px; font-weight: 800; margin-bottom: 16px;">Historial del ticket</h3>
-                    <div style="display: flex; flex-direction: column; gap: 16px; position: relative; padding-left: 20px;">
-                        <div style="position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px; background-color: var(--color-border);"></div>
+                    <div
+                        style="display: flex; flex-direction: column; gap: 16px; position: relative; padding-left: 20px;">
+                        <div
+                            style="position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px; background-color: var(--color-border);">
+                        </div>
 
                         <div th:each="h : ${ticket.historial}" style="position: relative;">
-                            <div style="position: absolute; left: -20px; top: 4px; width: 12px; height: 12px; border-radius: var(--radius-full); background-color: #6366F1; border: 2px solid #FFFFFF;"></div>
-                            <div style="font-size: 13px; font-weight: 700; color: var(--color-text-main);" th:text="${h.accion}">
+                            <div
+                                style="position: absolute; left: -20px; top: 4px; width: 12px; height: 12px; border-radius: var(--radius-full); background-color: #6366F1; border: 2px solid #FFFFFF;">
+                            </div>
+                            <div style="font-size: 13px; font-weight: 700; color: var(--color-text-main);"
+                                th:text="${h.accion}">
                                 Estado cambiado a: En Progreso
                             </div>
                             <div style="font-size: 11.5px; color: var(--color-text-muted); margin-top: 2px;">
-                                <span th:text="${#temporals.format(h.fechaCreacion, 'dd MMM yyyy, HH:mm')}">12 Nov 2026, 09:45 AM</span> por <span th:text="${h.autorNombre}">Carlos R.</span>
+                                <span th:text="${#temporals.format(h.fechaCreacion, 'dd MMM yyyy, HH:mm')}">12 Nov 2026,
+                                    09:45 AM</span> por <span th:text="${h.autorNombre}">Carlos R.</span>
                             </div>
                         </div>
                     </div>
@@ -214,8 +371,10 @@
                 </div>
                 <form th:action="@{/tickets/{id}/cerrar(id=${ticket.id})}" method="post">
                     <div class="modal-body">
-                        <p style="font-size: 14px; color: var(--color-text-main); margin-bottom: 20px; line-height: 1.5;">
-                            ¿Estás seguro de que deseas cerrar este ticket? Se enviará automáticamente la encuesta de satisfacción (CSAT) al cliente.
+                        <p
+                            style="font-size: 14px; color: var(--color-text-main); margin-bottom: 20px; line-height: 1.5;">
+                            ¿Estás seguro de que deseas cerrar este ticket? Se enviará automáticamente la encuesta de
+                            satisfacción (CSAT) al cliente.
                         </p>
                         <div style="display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600;">
                             <input type="checkbox" name="enviarCsat" id="checkCsat" value="true" checked>
@@ -224,7 +383,8 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button>
-                        <button type="submit" class="btn btn-danger" style="padding: 8px 20px;">Confirmar y Cerrar</button>
+                        <button type="submit" class="btn btn-danger" style="padding: 8px 20px;">Confirmar y
+                            Cerrar</button>
                     </div>
                 </form>
             </div>
@@ -242,7 +402,8 @@
                         <div class="form-group">
                             <label class="form-label">Seleccionar Agente Responsable</label>
                             <select name="agenteId" class="form-select" required>
-                                <option th:each="ag : ${agentes}" th:value="${ag.id}" th:text="${ag.nombreCompleto}" th:selected="${ticket.agente != null and ticket.agente.id == ag.id}"></option>
+                                <option th:each="ag : ${agentes}" th:value="${ag.id}" th:text="${ag.nombreCompleto}"
+                                    th:selected="${ticket.agente != null and ticket.agente.id == ag.id}"></option>
                             </select>
                         </div>
                     </div>
@@ -266,18 +427,21 @@
                         <div class="form-group">
                             <label class="form-label">Estado</label>
                             <select name="estado" class="form-select">
-                                <option th:each="est : ${estados}" th:value="${est}" th:text="${est.etiqueta}" th:selected="${ticket.estado == est}"></option>
+                                <option th:each="est : ${estados}" th:value="${est}" th:text="${est.etiqueta}"
+                                    th:selected="${ticket.estado == est}"></option>
                             </select>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Prioridad</label>
                             <select name="prioridad" class="form-select">
-                                <option th:each="pri : ${prioridades}" th:value="${pri}" th:text="${pri.etiqueta}" th:selected="${ticket.prioridad == pri}"></option>
+                                <option th:each="pri : ${prioridades}" th:value="${pri}" th:text="${pri.etiqueta}"
+                                    th:selected="${ticket.prioridad == pri}"></option>
                             </select>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Nota o justificación del cambio</label>
-                            <textarea name="comentario" class="form-textarea" rows="2" placeholder="Motivo de la actualización..."></textarea>
+                            <textarea name="comentario" class="form-textarea" rows="2"
+                                placeholder="Motivo de la actualización..."></textarea>
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -287,6 +451,8 @@
                 </form>
             </div>
         </div>
+        <script defer th:src="@{/js/chat-auto.js(v=6)}"></script>
     </section>
 </body>
+
 </html>

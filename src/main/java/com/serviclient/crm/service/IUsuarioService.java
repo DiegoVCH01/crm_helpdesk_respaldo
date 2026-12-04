@@ -115,4 +115,43 @@ public interface IUsuarioService {
      * @throws IllegalArgumentException si las contraseñas no coinciden o no cumplen la longitud requerida
      */
     void cambiarPasswordTemporal(Long usuarioId, String nuevaPassword, String confirmarPassword);
+
+    /**
+     * Actualiza el nombre y apellido del usuario autenticado.
+     *
+     * @param usuarioId identificador del usuario
+     * @param nombre    nuevo nombre
+     * @param apellido  nuevo apellido
+     * @return entidad {@link Usuario} actualizada
+     */
+    Usuario actualizarPerfil(Long usuarioId, String nombre, String apellido);
+
+    /**
+     * Cambia la contraseña del usuario desde Mi Perfil validando su clave actual.
+     *
+     * @param usuarioId         identificador del usuario
+     * @param passwordActual    contraseña vigente
+     * @param nuevaPassword     nueva contraseña
+     * @param confirmarPassword confirmación de la nueva contraseña
+     */
+    void cambiarPasswordPerfil(Long usuarioId, String passwordActual, String nuevaPassword, String confirmarPassword);
+
+    /**
+     * Activa la autenticación en dos pasos (2FA) verificando un código TOTP válido.
+     *
+     * @param usuarioId identificador del usuario
+     * @param secreto   secreto Base32 generado para el usuario
+     * @param codigo    código de 6 dígitos de Google Authenticator
+     */
+    void activarTotp(Long usuarioId, String secreto, String codigo);
+
+    /**
+     * Desactiva la autenticación en dos pasos (2FA) previa validación de un código TOTP actual.
+     *
+     * @param usuarioId identificador del usuario
+     * @param codigo    código de 6 dígitos de Google Authenticator
+     */
+    void desactivarTotp(Long usuarioId, String codigo);
+
+    List<Usuario> obtenerAgentesSoporteActivos(Long empresaId);
 }

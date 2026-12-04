@@ -116,6 +116,7 @@ public class Ticket {
     private List<TicketHistorial> historial = new ArrayList<>();
 
     @OneToMany(mappedBy = "ticket", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("createdAt DESC")
     @Builder.Default
     private List<TicketAdjunto> adjuntos = new ArrayList<>();
 

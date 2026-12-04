@@ -10,6 +10,7 @@
 [![License](https://img.shields.io/badge/License-MIT%20Academico-lightgrey.svg)](#-licencia)
 [![Guava](https://img.shields.io/badge/Google%20Guava-33%2B-yellow.svg)](https://github.com/google/guava)
 [![Apache POI](https://img.shields.io/badge/Apache%20POI-5%2B-red.svg)](https://poi.apache.org/)
+[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg?logo=docker&logoColor=white)](docker-compose.yml)
 
 ---
 
@@ -21,7 +22,7 @@
 
 | Módulo | Descripción Funcional |
 |---|---|
-| **Autenticación & Onboarding** | Inicio/cierre de sesión seguro y Wizard de registro en 3 pasos: Empresa ➔ Usuario Administrador ➔ Configuración de SLA, CSAT y Health Score. Incluye control de contraseña temporal obligatoria. |
+| **Autenticación, 2FA & Onboarding** | Inicio/cierre de sesión seguro con **Google Authenticator (2FA TOTP + QR)** obligatorio tras validar contraseña, recuperación de contraseña por correo (**Brevo API**) con tokens SHA-256 de 30 min, menú **Mi Perfil** (`/perfil`) y Wizard de registro en 3 pasos. |
 | **Dashboard Interactivo** | Panel de control ejecutivo en tiempo real con filtros temporales (7d, 30d, 90d, 1y, todo), gráficos interactivos (Chart.js), balance de tickets, satisfacción CSAT y panel de contratos por vencer. |
 | **Gestión de Clientes B2B** | Padrón de clientes con búsqueda predictiva, filtros por estado de salud, alta/edición/baja, exportación de reportes a Excel (.xlsx) y **Vista 360°** organizada en pestañas temáticas. |
 | **Directorio de Contactos** | Gestión de interlocutores comerciales y técnicos, designación de contacto principal y generación/restablecimiento de credenciales de autoservicio. |
@@ -43,9 +44,12 @@
 | **Framework Principal** | Spring Boot | 3.3.3 | Núcleo de la aplicación web, inyección de dependencias y autoconfiguración |
 | **Motor de Plantillas** | Thymeleaf + Extras | 3.1.2 / 3.3.3 | Renderizado del lado del servidor (SSR) con integración de directivas Spring Security 6 |
 | **Persistencia & ORM** | Spring Data JPA + Hibernate | 3.3.3 / 6.5 | Mapeo objeto-relacional y consultas optimizadas sobre 26 entidades y 26 repositorios |
-| **Seguridad Web** | Spring Security | 6.3.3 | Autenticación basada en sesiones, filtro de contraseñas temporales, roles y CSRF |
+| **Seguridad Web** | Spring Security | 6.3.3 | Autenticación basada en sesiones, **2FA TOTP**, filtro de contraseñas temporales, roles y CSRF |
+| **Códigos QR & 2FA** | ZXing (`core` / `javase`) | 3.5.3 | Generación local de códigos QR PNG Base64 para Google Authenticator (RFC 6238) |
+| **Correo Transaccional** | Brevo REST API / Spring Mail | v3 / 3.3.3 | Envío de enlaces de recuperación de contraseña con respaldo SMTP |
 | **Base de Datos** | MySQL Server | 8.0+ | Base de datos relacional principal con motor InnoDB y juego de caracteres UTF-8 |
-| **Base de Datos de Pruebas** | H2 Database | 2.2.x | Base de datos relacional en memoria para ejecución veloz de pruebas de integración |
+| **Base de Datos de Pruebas** | H2 Database | 2.2.x | Base de datos relacional en memoria para desarrollo local y pruebas de integración |
+| **Contenedores & Orquestación** | Docker & Docker Compose | Multi-Stage / Compose v2+ | Dockerfile multi-stage (builder/runtime), MySQL 8 aislado, volúmenes persistentes y sincronización por healthcheck |
 | **Documentación OpenAPI** | Springdoc OpenAPI UI | 2.6.0 | Generación automática de Swagger UI (`/swagger-ui.html`) y esquemas OpenAPI 3 |
 | **Gestión de Construcción** | Apache Maven | 3.9+ | Ciclo de vida de compilación, empaquetado y generación de Javadoc |
 | **Documentación de Código** | Maven Javadoc Plugin | 3.6.3 | Compilación del sitio Javadoc HTML con soporte nativo de Java 21 y UTF-8 |
@@ -70,17 +74,21 @@ com.serviclient.crm
 │       ├── CustomUserDetails.java         # Principal autenticado con empresaId y rol
 │       ├── CustomUserDetailsService.java  # Carga de credenciales desde UsuarioRepository
 │       ├── CambioPasswordObligatorioFilter.java # Interceptor de cambio de clave temporal
-│       └── SecurityConfig.java            # Reglas de rutas, sesiones, login y CSRF
+│       ├── LoginAccessLogger.java         # Auditoría de inicios de sesión en access_log_serviclient.log
+│       ├── TwoFactorConstants.java        # Constantes de sesión para el flujo 2FA
+│       └── SecurityConfig.java            # Reglas de rutas, 2FA, sesiones, login y CSRF
 ├── controller/                            # Controladores Spring MVC (@Controller)
 │   ├── AgenteController.java              # Gestión del equipo de soporte
-│   ├── AuthController.java                # Login y Wizard de registro en 3 pasos
+│   ├── AuthController.java                # Login, recuperación de contraseña y Wizard en 3 pasos
 │   ├── CambioPasswordController.java      # Flujo de cambio de clave obligatoria
 │   ├── ClienteController.java             # Padrón de clientes, Vista 360 y exportación
 │   ├── DashboardController.java           # Tablero ejecutivo interactivo
 │   ├── GlobalControllerAdvice.java        # Inyección de usuario y empresa a vistas
+│   ├── PerfilController.java              # Mi Perfil: datos, contraseña y activar/quitar 2FA
 │   ├── PortalTicketController.java        # Creación y consulta de tickets por clientes
 │   ├── RenovacionController.java          # Tablero de vencimientos y ARR en riesgo
 │   ├── TicketController.java              # Mesa de ayuda, SLA, notas y cierre CSAT
+│   ├── TwoFactorController.java           # Configuración QR y verificación TOTP (Google Authenticator)
 │   └── portalusuario/
 │       └── PortalUsuarioController.java   # Autenticación al portal de clientes
 ├── service/                               # Capa de negocio e interfaces públicas
@@ -89,9 +97,11 @@ com.serviclient.crm
 │   ├── IDashboardService.java / DashboardService.java
 │   ├── IEmpresaService.java / EmpresaService.java
 │   ├── IHealthScoreService.java / HealthScoreService.java
+│   ├── IPasswordResetService.java / PasswordResetService.java
 │   ├── IPortalTicketService.java / PortalTicketService.java
 │   ├── IRenovacionService.java / RenovacionService.java
 │   ├── ITicketService.java / TicketService.java
+│   ├── ITotpService.java / TotpService.java
 │   └── IUsuarioService.java / UsuarioService.java
 ├── repository/                            # 26 Repositorios Spring Data JPA
 │   ├── ClienteRepository.java / TicketRepository.java / RenovacionRepository.java
@@ -157,7 +167,7 @@ public class TicketService implements ITicketService {
 }
 ```
 
-Logback es el backend de logging por defecto de Spring Boot. Registra eventos de negocio (creacion de tickets, cambios de estado, errores de SLA) de manera estructurada, sin `System.out.println`.
+Logback es el backend de logging por defecto de Spring Boot. Registra eventos de negocio (creación de tickets, cambios de estado, errores de SLA) en `serviclient.log`, errores en `serviclient-error.log` y los inicios de sesión (exitosos y fallidos, con portal, usuario, roles e IP) en un archivo dedicado `access_log_serviclient.log` dentro de la carpeta persistente configurada en `LOGS_DIR` (`./logs` por defecto).
 
 ---
 
@@ -232,37 +242,125 @@ El esquema completo esta en `CRM_MESA_AYUDA.sql` e incluye **25 tablas**.
 | 24 | interacciones | Interaccion | Reuniones, llamadas y seguimientos |
 | 25 | auditoria | Auditoria | Log de acciones del sistema |
 
-### Configuracion de conexion
+### Configuración de conexión y perfiles
 
-```yaml
-# application-mysql.yml (valores por defecto)
-spring:
-  datasource:
-    url: jdbc:mysql://localhost:3306/serviclient?createDatabaseIfNotExist=true
-    username: root
-    password:
-  jpa:
-    hibernate:
-      ddl-auto: update
-```
+La aplicación soporta dos perfiles principales de base de datos:
 
-Variables de entorno: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`
+1. **Perfil `mysql` (Contenedores y Producción / Por Defecto):**
+   Conexión a MySQL 8 mediante `src/main/resources/application-mysql.yml`. Los valores son configurables a través de variables de entorno y cuentan con valores predeterminados listos para usar:
+
+   ```yaml
+   spring:
+     datasource:
+       url: ${SPRING_DATASOURCE_URL:${DB_URL:jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:serviclient}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Lima&characterEncoding=UTF-8}}
+       username: ${SPRING_DATASOURCE_USERNAME:${DB_USER:serviclient_user}}
+       password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:serviclient_pass}}
+     jpa:
+       hibernate:
+         ddl-auto: update
+   ```
+
+   **Variables de entorno soportadas:** `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `APP_PORT`, `SPRING_PROFILES_ACTIVE`, `APP_BASE_URL`, `BREVO_API_KEY`, `MAIL_FROM`, `MAIL_FROM_NAME`, `LOGS_DIR`, `UPTIME_KUMA_PORT`.
+
+2. **Perfil `dev` (Desarrollo Local en Memoria con H2):**
+   Configurado en `src/main/resources/application-dev.yml`. Levanta una base de datos H2 en memoria (`jdbc:h2:mem:crm_helpdesk_db`) con consola web activa en `/h2-console`, ideal para probar o desarrollar sin requerir un servidor MySQL en ejecución.
 
 ---
 
 ## Requisitos Previos
 
-| Herramienta | Version minima | Descarga |
+### Opción A: Ejecución con Docker (Recomendada / Zero-Setup)
+No requiere instalar Java, Maven ni MySQL en la máquina anfitriona:
+| Herramienta | Versión mínima | Descarga |
 |---|---|---|
-| Java JDK | 21 | https://learn.microsoft.com/es-es/java/openjdk/download |
-| Apache Maven | 3.9+ | https://maven.apache.org/download.cgi |
-| MySQL Server | 8.0+ | https://dev.mysql.com/downloads/mysql/ |
+| Docker Desktop o Docker Engine + Compose | 20.10+ / Compose v2+ | https://www.docker.com/products/docker-desktop/ |
+
+### Opción B: Ejecución Local Tradicional (Sin Docker)
+| Herramienta | Versión mínima | Descarga |
+|---|---|---|
+| Java JDK | 21 (LTS) | https://learn.microsoft.com/es-es/java/openjdk/download |
+| Apache Maven | 3.9+ (o usar `./mvnw` incluido) | https://maven.apache.org/download.cgi |
+| MySQL Server (opcional si usas H2) | 8.0+ | https://dev.mysql.com/downloads/mysql/ |
 
 ---
 
 ## Instalación y Ejecución
 
-### Opción 1 - Script Rápido Automatizado (Windows)
+### Opción 1 - Despliegue con Docker & Docker Compose (Recomendada)
+
+Permite clonar el repositorio y tener toda la arquitectura (Spring Boot 3 + Java 21 y MySQL 8) funcionando de inmediato sin instalar herramientas locales:
+
+```bash
+# 1. Clonar el repositorio y acceder a la carpeta
+git clone <url-del-repositorio>
+cd crm_helpdesk
+
+# 2. (Opcional) Copiar y personalizar variables de entorno
+cp .env.example .env
+
+# 3. Construir y levantar los contenedores en segundo plano
+docker compose up -d --build
+```
+
+**Características de la dockerización:**
+- **Build Multi-stage:** Compila la aplicación en un contenedor efímero (`maven:3.9.9-eclipse-temurin-21-alpine`) aprovechando el caché de capas de dependencias, y empaqueta el artefacto final en una imagen JRE mínima y segura (`eclipse-temurin:21-jre-alpine`).
+- **Seguridad:** La aplicación se ejecuta bajo un usuario no root (`appuser`).
+- **Sincronización por Healthcheck:** Spring Boot espera a que MySQL 8 pase exitosamente su `healthcheck` (`mysqladmin ping`) antes de arrancar (`condition: service_healthy`), evitando errores de conexión al inicio.
+- **Persistencia de Datos:** Los datos de MySQL se almacenan en el volumen administrado `crm_helpdesk_mysql_data`, los adjuntos en `crm_helpdesk_uploads_data`, la configuración de Uptime Kuma en `crm_helpdesk_uptime_kuma_data` y los logs de la aplicación en la carpeta del host configurada en `LOGS_DIR` (por defecto `./logs`).
+- **Monitoreo con Uptime Kuma:** Incluye el contenedor `crm-helpdesk-uptime-kuma` (`louislam/uptime-kuma:2`) en la misma red interna `crm-network`, accesible en **http://localhost:3001** (configurable con `UPTIME_KUMA_PORT`).
+- **Compatibilidad con Apache POI:** Incluye librerías de fuentes en Alpine (`fontconfig`, `freetype`, `ttf-dejavu`) para la exportación de reportes Excel.
+
+**Monitores recomendados en Uptime Kuma (`http://localhost:3001`):**
+Al crear tu cuenta inicial en Uptime Kuma, puedes dar de alta los servicios usando sus nombres internos en la red Docker:
+- **CRM Helpdesk (HTTP(s)):** URL `http://app:8080/actuator/health` (verifica aplicación + conexión a MySQL; esperado HTTP `200` con `{"status":"UP"}`).
+- **MySQL 8 (TCP Port):** Host `mysql`, Puerto `3306`.
+
+**Comandos útiles de Docker Compose:**
+```bash
+# Ver estado de los contenedores y healthchecks
+docker compose ps
+
+# Ver logs en tiempo real de la aplicación
+docker compose logs -f app
+
+# Ver logs de MySQL
+docker compose logs -f mysql
+
+# Detener los servicios conservando los datos
+docker compose down
+
+# Detener los servicios y eliminar los volúmenes (reinicio limpio de base de datos)
+docker compose down -v
+```
+
+La aplicación queda disponible en **http://localhost:8080**
+
+---
+
+### Opción 2 - Desarrollo Local con H2 (Base de Datos en Memoria)
+
+Si deseas desarrollar o probar cambios en tu máquina local sin levantar contenedores ni servidores MySQL externos, utiliza el perfil `dev`:
+
+Con **Maven Wrapper**:
+```bash
+# Linux / macOS
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+
+# Windows (PowerShell / CMD)
+.\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+Con **Maven instalado**:
+```bash
+mvn spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+- Aplicación: **http://localhost:8080**
+- Consola H2: **http://localhost:8080/h2-console** (JDBC URL: `jdbc:h2:mem:crm_helpdesk_db`, Usuario: `sa`, Contraseña: en blanco)
+
+---
+
+### Opción 3 - Script Rápido Automatizado (Windows con MySQL Local)
 
 El proyecto cuenta con scripts de arranque en la carpeta `bin/` que configuran el entorno Java 21 y Maven, levantan el perfil MySQL y abren automáticamente el navegador en `http://localhost:8080`:
 
@@ -287,20 +385,27 @@ Desde **PowerShell**:
    mvn spring-boot:run -Dspring-boot.run.profiles=mysql
    ```
 
-### Opción 2 - Ejecución Directa con Maven
+---
+
+### Opción 4 - Ejecución Directa con Maven (MySQL Local)
 
 ```powershell
 mvn spring-boot:run -Dspring-boot.run.profiles=mysql
 ```
 
-### Opción 3 - Compilación y Ejecución de JAR
+---
+
+### Opción 5 - Compilación y Ejecución del JAR Empaquetado
 
 ```bash
 # Compilar y empaquetar
 mvn clean package -DskipTests
 
-# Ejecutar el artefacto generado
+# Ejecutar el artefacto generado con perfil MySQL
 java -jar target/crm-helpdesk-1.0.0.jar --spring.profiles.active=mysql
+
+# O ejecutar con perfil H2 (dev)
+java -jar target/crm-helpdesk-1.0.0.jar --spring.profiles.active=dev
 ```
 
 La aplicación quedará disponible en **http://localhost:8080**
@@ -426,6 +531,124 @@ mvn clean test
 | JpaRepositoriesTest | @DataJpaTest | Repositorios, filtros JPA, consultas |
 | HealthScoreServiceTest | Unitario (Mockito) | Calculo de puntaje y factores de riesgo |
 | TicketServiceTest | Unitario (Mockito) | SLA, mensajeria, cierre con CSAT y auditoria |
+
+---
+
+## Análisis de calidad con SonarQube
+
+El proyecto incluye SonarScanner for Maven y JaCoCo para publicar en SonarQube el análisis estático y la cobertura generada al ejecutar las pruebas.
+
+### Levantar SonarQube local
+
+Docker Compose puede iniciar SonarQube Community Build y su base PostgreSQL sin alterar el arranque normal de la aplicación:
+
+```powershell
+docker compose --profile sonar up -d sonar-db sonarqube
+```
+
+Abre **http://localhost:9000**. En el primer inicio, entra con `admin` / `admin`, cambia la contraseña y crea un token desde **My Account → Security**. La primera puesta en marcha puede tardar unos minutos.
+
+### Analizar el proyecto
+
+En PowerShell, define el token para la sesión actual y lanza el análisis desde la raíz del repositorio:
+
+```powershell
+$env:SONAR_TOKEN = "tu_token_de_sonarqube"
+.\mvnw.cmd clean test jacoco:report org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.host.url=http://localhost:9000
+```
+
+El comando ejecuta las pruebas y genera `target/site/jacoco/jacoco.xml`, que SonarQube importa para mostrar cobertura. Usa `test` y `jacoco:report` para evitar ejecutar el análisis independiente de OWASP Dependency-Check que está enlazado a la fase `verify`. El proyecto aparecerá con la clave `crm_helpdesk`. No guardes el token en `.env`, en el código ni en archivos versionados.
+
+Para detener SonarQube sin borrar sus datos:
+
+```powershell
+docker compose --profile sonar stop sonarqube sonar-db
+```
+
+Los datos de análisis persisten en volúmenes Docker dedicados. No uses `docker compose down -v` si quieres conservarlos.
+
+## Análisis de Vulnerabilidades (OWASP Dependency-Check)
+
+El proyecto integra [OWASP Dependency-Check](https://owasp.org/www-project-dependency-check/) como plugin Maven. Se ejecuta en la fase `verify` y **falla el build** si detecta alguna dependencia con CVSS ≥ 7.0. Los reportes se generan en `target/dependency-check-report.html` (HTML) y `target/dependency-check-report.json` (JSON).
+
+### 1. Obtener la NVD API key (gratuita, ~5 min)
+
+> Desde 2023, la NVD (National Vulnerability Database) requiere autenticación para actualizar su base de CVEs. Sin clave el análisis no puede completarse.
+
+1. Ve a **https://nvd.nist.gov/developers/request-an-api-key**
+2. Completa el formulario con tu nombre y correo → recibirás el enlace de activación por email
+3. Copia tu clave (formato `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`)
+
+### 2. Guardar la clave en `.env` (nunca en el repositorio)
+
+```bash
+# Edita tu .env local — ya está cubierto por .gitignore
+NVD_API_KEY=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+```
+
+> ⚠️ **No pongas la clave real en `.env.example` ni en `pom.xml`.** El archivo `.env` está en `.gitignore`.
+
+### 3. Ejecutar el análisis
+
+**PowerShell:**
+```powershell
+$env:NVD_API_KEY = (Get-Content .env | Select-String "^NVD_API_KEY=(.+)").Matches.Groups[1].Value
+.\mvnw.cmd verify -DskipTests=true "-Dnvd.api.key=$env:NVD_API_KEY"
+```
+
+**Bash / Git Bash:**
+```bash
+export NVD_API_KEY=$(grep "^NVD_API_KEY=" .env | cut -d '=' -f2)
+./mvnw verify -DskipTests=true -Dnvd.api.key=$NVD_API_KEY
+```
+
+> **Primera ejecución:** ~10-15 min (descarga la base de datos NVD completa).
+> **Ejecuciones posteriores:** ~2-5 min (solo actualiza cambios recientes, caché en `~/.owasp/`).
+
+### 4. Ver el reporte
+
+```
+target/dependency-check-report.html   ← Abrir en el navegador
+target/dependency-check-report.json   ← Para integración con CI/CD
+```
+
+### Comportamiento del build
+
+| Escenario | Resultado |
+|---|---|
+| Sin vulnerabilidades CVSS ≥ 7 | `BUILD SUCCESS` |
+| Con vulnerabilidades CVSS ≥ 7 | `BUILD FAILURE` + reporte HTML con detalles |
+| NVD no responde (`failOnError=false`) | `BUILD SUCCESS` + advertencia en log |
+
+### Falsos positivos — Archivo de supresiones
+
+Si el reporte incluye CVEs que no aplican a tu uso, crea `dependency-check-suppressions.xml` en la raíz del proyecto:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+    <!--
+    <suppress>
+        <notes>Falso positivo: CVE-XXXX-YYYY no aplica porque...</notes>
+        <cve>CVE-XXXX-YYYY</cve>
+    </suppress>
+    -->
+</suppressions>
+```
+
+Este archivo **sí se versiona** para documentar las decisiones de supresión del equipo.
+
+### Integración en CI/CD (GitHub Actions)
+
+```yaml
+- name: OWASP Dependency-Check
+  run: ./mvnw verify -DskipTests=true -Dnvd.api.key=${{ secrets.NVD_API_KEY }}
+- name: Subir reporte
+  uses: actions/upload-artifact@v4
+  with:
+    name: dependency-check-report
+    path: target/dependency-check-report.html
+```
 
 ---
 

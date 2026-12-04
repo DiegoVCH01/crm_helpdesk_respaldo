@@ -11,6 +11,7 @@ import com.serviclient.crm.entity.RolEntity;
 import com.serviclient.crm.entity.Usuario;
 import com.serviclient.crm.entity.enums.Rol;
 import java.security.SecureRandom;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +41,8 @@ public class UsuarioService implements IUsuarioService {
     private final EmpresaRepository empresaRepository;
     private final RolRepository rolRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ITotpService totpService;
+    private static final SecureRandom PASSWORD_RANDOM = new SecureRandom();
 
     /**
      * Obtiene el usuario actualmente autenticado a partir del contexto de Spring Security.
@@ -133,6 +136,18 @@ public class UsuarioService implements IUsuarioService {
 
         return usuario;
     }
+
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Usuario> obtenerAgentesSoporteActivos(Long empresaId) {
+        return usuarioRepository.findByEmpresaId(empresaId).stream()
+                .filter(u -> u.getRolEntity() != null)
+                .filter(u -> u.getRol() == Rol.AGENTE)
+                .filter(u -> Boolean.TRUE.equals(u.getActivo()))
+                .toList();
+    }
+
 
     /**
      * Registra un nuevo agente o supervisor para la empresa especificada y genera una contraseña temporal.
@@ -345,6 +360,105 @@ public class UsuarioService implements IUsuarioService {
         usuarioRepository.save(usuario);
     }
 
+    @Override
+    @Transactional
+    public Usuario actualizarPerfil(Long usuarioId, String nombre, String apellido) {
+        if (nombre == null || nombre.trim().isEmpty()) {
+            throw new IllegalArgumentException("El nombre es obligatorio.");
+        }
+        if (apellido == null || apellido.trim().isEmpty()) {
+            throw new IllegalArgumentException("El apellido es obligatorio.");
+        }
+        String nombreLimpio = nombre.trim();
+        String apellidoLimpio = apellido.trim();
+        if (nombreLimpio.length() > 100 || apellidoLimpio.length() > 100) {
+            throw new IllegalArgumentException("El nombre y apellido no pueden superar los 100 caracteres.");
+        }
+
+        Usuario usuario = usuarioRepository
+                .findById(usuarioId)
+                .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado."));
+
+        usuario.setNombre(nombreLimpio);
+        usuario.setApellido(apellidoLimpio);
+        usuario.setUpdatedAt(LocalDateTime.now());
+        return usuarioRepository.save(usuario);
+    }
+
+    @Override
+    @Transactional
+    public void cambiarPasswordPerfil(
+            Long usuarioId, String passwordActual, String nuevaPassword, String confirmarPassword) {
+        if (passwordActual == null || passwordActual.isBlank()) {
+            throw new IllegalArgumentException("Debes ingresar tu contraseña actual.");
+        }
+
+        Usuario usuario = usuarioRepository
+                .findById(usuarioId)
+                .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado."));
+
+        if (!passwordEncoder.matches(passwordActual, usuario.getPassword())) {
+            throw new IllegalArgumentException("La contraseña actual es incorrecta.");
+        }
+
+        validarNuevaPassword(nuevaPassword, confirmarPassword);
+
+        if (passwordEncoder.matches(nuevaPassword, usuario.getPassword())) {
+            throw new IllegalArgumentException("La nueva contraseña debe ser diferente a la actual.");
+        }
+
+        usuario.setPassword(passwordEncoder.encode(nuevaPassword));
+        usuario.setDebeCambiarPassword(false);
+        usuario.setUpdatedAt(LocalDateTime.now());
+        usuarioRepository.save(usuario);
+    }
+
+    @Override
+    @Transactional
+    public void activarTotp(Long usuarioId, String secreto, String codigo) {
+        if (secreto == null || secreto.isBlank()) {
+            throw new IllegalArgumentException("La sesión de configuración 2FA expiró. Inténtalo nuevamente.");
+        }
+        if (!totpService.verificarCodigo(secreto, codigo)) {
+            throw new IllegalArgumentException(
+                    "El código de verificación es incorrecto o ha expirado. Verifica e inténtalo nuevamente.");
+        }
+
+        Usuario usuario = usuarioRepository
+                .findById(usuarioId)
+                .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado."));
+
+        usuario.setTotpSecret(secreto);
+        usuario.setTotpEnabled(true);
+        usuario.setUpdatedAt(LocalDateTime.now());
+        usuarioRepository.save(usuario);
+    }
+
+    @Override
+    @Transactional
+    public void desactivarTotp(Long usuarioId, String codigo) {
+        if (codigo == null || codigo.isBlank()) {
+            throw new IllegalArgumentException("Debes ingresar el código de 6 dígitos de Google Authenticator.");
+        }
+
+        Usuario usuario = usuarioRepository
+                .findById(usuarioId)
+                .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado."));
+
+        if (!Boolean.TRUE.equals(usuario.getTotpEnabled()) || usuario.getTotpSecret() == null) {
+            throw new IllegalArgumentException("La autenticación en dos pasos (2FA) no está activa en tu cuenta.");
+        }
+
+        if (!totpService.verificarCodigo(usuario.getTotpSecret(), codigo)) {
+            throw new IllegalArgumentException("El código de Google Authenticator es incorrecto o ha expirado.");
+        }
+
+        usuario.setTotpEnabled(false);
+        usuario.setTotpSecret(null);
+        usuario.setUpdatedAt(LocalDateTime.now());
+        usuarioRepository.save(usuario);
+    }
+
     /**
      * Genera una cadena aleatoria de 10 caracteres alfanuméricos segura para su uso como contraseña temporal.
      *
@@ -356,12 +470,10 @@ public class UsuarioService implements IUsuarioService {
                 + "abcdefghijkmnopqrstuvwxyz"
                 + "23456789";
 
-        SecureRandom random = new SecureRandom();
-
         StringBuilder password = new StringBuilder();
 
         for (int i = 0; i < 10; i++) {
-            int indice = random.nextInt(caracteres.length());
+            int indice = PASSWORD_RANDOM.nextInt(caracteres.length());
             password.append(caracteres.charAt(indice));
         }
 

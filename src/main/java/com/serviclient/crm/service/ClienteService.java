@@ -1,31 +1,30 @@
 package com.serviclient.crm.service;
 
+import com.serviclient.crm.dto.ClienteDto;
+import com.serviclient.crm.entity.*;
+import com.serviclient.crm.entity.enums.EstadoCliente;
+import com.serviclient.crm.entity.enums.EstadoRenovacion;
+import com.serviclient.crm.entity.enums.EstadoSaludCliente;
+import com.serviclient.crm.entity.enums.EstadoServicioCliente;
+import com.serviclient.crm.entity.enums.EstadoTicket;
+import com.serviclient.crm.entity.enums.PrioridadTicket;
 import com.serviclient.crm.repository.ClienteRepository;
 import com.serviclient.crm.repository.ClienteServicioRepository;
 import com.serviclient.crm.repository.ContactoRepository;
-import com.serviclient.crm.repository.EncuestaSatisfaccionRepository;
+import com.serviclient.crm.repository.EncuestaCsatRepository;
 import com.serviclient.crm.repository.HealthScoreHistorialRepository;
 import com.serviclient.crm.repository.RenovacionRepository;
 import com.serviclient.crm.repository.ServicioRepository;
 import com.serviclient.crm.repository.TicketRepository;
 import com.serviclient.crm.repository.UsuarioRepository;
-import com.serviclient.crm.dto.ClienteDto;
-import com.serviclient.crm.entity.*;
-import com.serviclient.crm.entity.enums.EstadoCliente;
-import com.serviclient.crm.entity.enums.EstadoSaludCliente;
-import com.serviclient.crm.entity.enums.EstadoServicioCliente;
-import com.serviclient.crm.entity.enums.EstadoTicket;
-import com.serviclient.crm.entity.enums.PrioridadTicket;
-
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
-
-import lombok.Builder;
-import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
@@ -74,12 +73,11 @@ public class ClienteService implements IClienteService {
   private final HealthScoreHistorialRepository healthScoreHistorialRepository;
   private final UsuarioRepository usuarioRepository;
   private final TicketRepository ticketRepository;
-  private final EncuestaSatisfaccionRepository encuestaSatisfaccionRepository;
+  private final EncuestaCsatRepository encuestaCsatRepository;
   private final RenovacionRepository renovacionRepository;
   private final EmpresaService empresaService;
   private final HealthScoreService healthScoreService;
   private final CuentaPortalService cuentaPortalService;
-
 
   @Transactional(readOnly = true)
   public MetricasClientes obtenerMetricas(Long empresaId) {
@@ -114,6 +112,15 @@ public class ClienteService implements IClienteService {
   public Page<Cliente> listarClientes(
       Long empresaId, String busqueda, EstadoCliente estado, Pageable pageable) {
     Page<Cliente> page = clienteRepository.buscarConFiltros(empresaId, busqueda, pageable);
+
+    // Obtener el promedio real de encuestas de cada cliente.
+    for (Cliente cliente : page.getContent()) {
+
+      Double promedio = encuestaCsatRepository.findAverageScoreByClienteId(cliente.getId());
+
+      cliente.setCsatPromedio(promedio != null ? promedio : 0.0);
+    }
+
     if (estado != null) {
       List<Cliente> filtered =
           page.getContent().stream()
@@ -128,51 +135,74 @@ public class ClienteService implements IClienteService {
   @Transactional(readOnly = true)
   public byte[] exportarClientesExcel(Long empresaId, String busqueda, EstadoCliente estado) {
 
-      Pageable pageable = PageRequest.of(0, Integer.MAX_VALUE, Sort.by("nombreComercial").ascending());
-      List<Cliente> clientes = listarClientes(empresaId, busqueda, estado, pageable).getContent();
+    Pageable pageable =
+        PageRequest.of(0, Integer.MAX_VALUE, Sort.by("nombreComercial").ascending());
+    List<Cliente> clientes = listarClientes(empresaId, busqueda, estado, pageable).getContent();
 
-      try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-          Sheet sheet = workbook.createSheet("Clientes");
+    try (Workbook workbook = new XSSFWorkbook();
+        ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+      Sheet sheet = workbook.createSheet("Clientes");
 
-          CellStyle headerStyle = workbook.createCellStyle();
-          Font headerFont = workbook.createFont();
-          headerFont.setBold(true);
-          headerStyle.setFont(headerFont);
-          headerStyle.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
-          headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+      CellStyle headerStyle = workbook.createCellStyle();
+      Font headerFont = workbook.createFont();
+      headerFont.setBold(true);
+      headerStyle.setFont(headerFont);
+      headerStyle.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
+      headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
 
-          String[] columnas = {"Nombre Comercial", "Razón Social", "RUC", "Industria", "Responsable", "Servicio Contratado", "Estado Salud", "Health Score"};
-          Row headerRow = sheet.createRow(0);
-          for (int i = 0; i < columnas.length; i++) {
-              Cell cell = headerRow.createCell(i);
-              cell.setCellValue(columnas[i]);
-              cell.setCellStyle(headerStyle);
-          }
-
-          int rowIdx = 1;
-          for (Cliente cliente : clientes) {
-              Row row = sheet.createRow(rowIdx++);
-              row.createCell(0).setCellValue(cliente.getNombreComercial() != null ? cliente.getNombreComercial() : "");
-              row.createCell(1).setCellValue(cliente.getRazonSocial() != null ? cliente.getRazonSocial() : "");
-              row.createCell(2).setCellValue(cliente.getRuc() != null ? cliente.getRuc() : "");
-              row.createCell(3).setCellValue(cliente.getIndustria() != null ? cliente.getIndustria() : "");
-              row.createCell(4).setCellValue(cliente.getResponsable() != null ? cliente.getResponsable().getNombreCompleto() : "Sin asignar");
-              row.createCell(5).setCellValue(cliente.getServicioContratado() != null ? cliente.getServicioContratado() : "");
-              row.createCell(6).setCellValue(cliente.getEstadoSalud() != null ? cliente.getEstadoSalud().getEtiqueta() : "");
-              row.createCell(7).setCellValue(cliente.getHealthScore() != null ? cliente.getHealthScore() : 0);
-          }
-
-          for (int i = 0; i < columnas.length; i++) {
-              sheet.autoSizeColumn(i);
-          }
-
-          workbook.write(out);
-          return out.toByteArray();
-          
-      } catch (IOException e) {
-          log.error("Error al generar el archivo Excel de clientes", e);
-          throw new RuntimeException("No se pudo generar el archivo Excel.");
+      String[] columnas = {
+        "Nombre Comercial",
+        "Razón Social",
+        "RUC",
+        "Industria",
+        "Responsable",
+        "Servicio Contratado",
+        "Estado Salud",
+        "Health Score"
+      };
+      Row headerRow = sheet.createRow(0);
+      for (int i = 0; i < columnas.length; i++) {
+        Cell cell = headerRow.createCell(i);
+        cell.setCellValue(columnas[i]);
+        cell.setCellStyle(headerStyle);
       }
+
+      int rowIdx = 1;
+      for (Cliente cliente : clientes) {
+        Row row = sheet.createRow(rowIdx++);
+        row.createCell(0)
+            .setCellValue(cliente.getNombreComercial() != null ? cliente.getNombreComercial() : "");
+        row.createCell(1)
+            .setCellValue(cliente.getRazonSocial() != null ? cliente.getRazonSocial() : "");
+        row.createCell(2).setCellValue(cliente.getRuc() != null ? cliente.getRuc() : "");
+        row.createCell(3)
+            .setCellValue(cliente.getIndustria() != null ? cliente.getIndustria() : "");
+        row.createCell(4)
+            .setCellValue(
+                cliente.getResponsable() != null
+                    ? cliente.getResponsable().getNombreCompleto()
+                    : "Sin asignar");
+        row.createCell(5)
+            .setCellValue(
+                cliente.getServicioContratado() != null ? cliente.getServicioContratado() : "");
+        row.createCell(6)
+            .setCellValue(
+                cliente.getEstadoSalud() != null ? cliente.getEstadoSalud().getEtiqueta() : "");
+        row.createCell(7)
+            .setCellValue(cliente.getHealthScore() != null ? cliente.getHealthScore() : 0);
+      }
+
+      for (int i = 0; i < columnas.length; i++) {
+        sheet.autoSizeColumn(i);
+      }
+
+      workbook.write(out);
+      return out.toByteArray();
+
+    } catch (IOException e) {
+      log.error("Error al generar el archivo Excel de clientes", e);
+      throw new RuntimeException("No se pudo generar el archivo Excel.");
+    }
   }
 
   @Transactional(readOnly = true)
@@ -191,23 +221,28 @@ public class ClienteService implements IClienteService {
   public Cliente obtenerPorIdYEmpresa(Long id, Long empresaId) {
     return clienteRepository
         .findByIdAndEmpresaId(id, empresaId)
-        .orElseThrow(
-            () -> {
-              log.warn("Acceso rechazado a cliente. clienteId={}, empresaId={}", id, empresaId);
+        .orElseThrow(() -> {
+          log.warn("Acceso rechazado a cliente. clienteId={}, empresaId={}", id, empresaId);
 
-              return new ResponseStatusException(HttpStatus.NOT_FOUND, "Cliente no encontrado.");
-            });
+          return new ResponseStatusException(HttpStatus.NOT_FOUND, "Cliente no encontrado.");
+        });
   }
 
   @Transactional(readOnly = true)
   public KpisCliente360 obtenerKpisCliente360(Cliente cliente) {
-    long abiertos = ticketRepository.countByClienteIdAndEstadoNot(cliente.getId(), EstadoTicket.CERRADO);
+
+    long abiertos =
+        ticketRepository.countByClienteIdAndEstadoNot(cliente.getId(), EstadoTicket.CERRADO);
+
     long criticos =
         ticketRepository.countByClienteIdAndPrioridadAndEstadoNot(
             cliente.getId(), PrioridadTicket.CRITICA, EstadoTicket.CERRADO);
 
+    // Consultar únicamente respuestas CSAT reales.
+    Double promedioCsat = encuestaCsatRepository.findAverageScoreByClienteId(cliente.getId());
+
     return KpisCliente360.builder()
-        .csat(cliente.getCsatPromedio() != null ? cliente.getCsatPromedio() : 0.0)
+        .csat(promedioCsat != null ? promedioCsat : 0.0)
         .ticketsAbiertos(abiertos)
         .ticketsCriticos(criticos)
         .diasParaRenovacion(cliente.getDiasParaRenovacion())
@@ -216,6 +251,7 @@ public class ClienteService implements IClienteService {
 
   @Transactional
   public ResultadoCreacionCliente crearCliente(Long empresaId, ClienteDto dto) {
+    validarFechasContrato(dto);
     Empresa empresa = empresaService.obtenerPorId(empresaId);
     if (clienteRepository.findByEmpresaIdAndRuc(empresaId, dto.getRuc()).isPresent()) {
       log.warn(
@@ -256,26 +292,19 @@ public class ClienteService implements IClienteService {
     log.info(
         "Cliente creado correctamente. clienteId={}, empresaId={}", guardado.getId(), empresaId);
 
-    // Crear o vincular Servicio
-    String nombreServicio =
-        (dto.getServicioContratado() != null && !dto.getServicioContratado().isBlank())
-            ? dto.getServicioContratado()
-            : "Plan SaaS Cloud";
+    // Vincular un servicio existente del catálogo
+    if (dto.getServicioId() == null) {
+      throw new IllegalArgumentException("Debes seleccionar un servicio.");
+    }
 
     Servicio servicio =
-        servicioRepository.findByEmpresaId(empresaId).stream()
-            .filter(s -> s.getNombre().equalsIgnoreCase(nombreServicio))
-            .findFirst()
-            .orElseGet(
-                () ->
-                    servicioRepository.save(
-                        Servicio.builder()
-                            .empresa(empresa)
-                            .nombre(nombreServicio)
-                            .descripcion(nombreServicio + " para cliente")
-                            .codigo("SRV-" + Math.abs(nombreServicio.hashCode() % 10000))
-                            .estado("ACTIVO")
-                            .build()));
+        servicioRepository
+            .findByIdAndEmpresaId(dto.getServicioId(), empresaId)
+            .orElseThrow(() -> new IllegalArgumentException("El servicio seleccionado no existe."));
+
+    if (!"ACTIVO".equals(servicio.getEstado())) {
+      throw new IllegalArgumentException("El servicio seleccionado no está disponible.");
+    }
 
     LocalDate fechaIni = dto.getFechaInicio() != null ? dto.getFechaInicio() : LocalDate.now();
     LocalDate fechaFin =
@@ -289,7 +318,21 @@ public class ClienteService implements IClienteService {
             .fechaFin(fechaFin)
             .estado(EstadoServicioCliente.ACTIVO)
             .build();
-    clienteServicioRepository.save(cs);
+    cs = clienteServicioRepository.save(cs);
+
+    // Registrar el primer ciclo de renovación
+    Renovacion renovacion =
+        Renovacion.builder()
+            .empresa(empresa)
+            .cliente(guardado)
+            .clienteServicio(cs)
+            .responsable(responsable)
+            .fechaVencimiento(fechaFin)
+            .diasAlerta(30)
+            .estado(EstadoRenovacion.PENDIENTE)
+            .build();
+
+    renovacionRepository.save(renovacion);
 
     CuentaPortalService.CredencialesTemporales credencialesPortal = null;
 
@@ -340,6 +383,7 @@ public class ClienteService implements IClienteService {
 
   @Transactional
   public Cliente actualizarCliente(Long id, Long empresaId, ClienteDto dto) {
+    validarFechasContrato(dto);
     Cliente cliente = obtenerPorIdYEmpresa(id, empresaId);
 
     Usuario responsable = null;
@@ -365,50 +409,94 @@ public class ClienteService implements IClienteService {
 
     if (dto.getLogoUrl() != null) cliente.setLogoUrl(dto.getLogoUrl());
 
-    // Actualizar servicio contratado
-    if (dto.getServicioContratado() != null && !dto.getServicioContratado().isBlank()) {
-      Empresa empresa = empresaService.obtenerPorId(empresaId);
-      String nombreServicio = dto.getServicioContratado();
+    // Vincular un servicio existente del catálogo
+    if (dto.getServicioId() == null) {
+      throw new IllegalArgumentException("Debes seleccionar un servicio.");
+    }
 
-      Servicio servicio =
-          servicioRepository.findByEmpresaId(empresaId).stream()
-              .filter(s -> s.getNombre().equalsIgnoreCase(nombreServicio))
-              .findFirst()
-              .orElseGet(
-                  () ->
-                      servicioRepository.save(
-                          Servicio.builder()
-                              .empresa(empresa)
-                              .nombre(nombreServicio)
-                              .descripcion(nombreServicio + " para cliente")
-                              .codigo("SRV-" + Math.abs(nombreServicio.hashCode() % 10000))
-                              .estado("ACTIVO")
-                              .build()));
+    Servicio servicio =
+        servicioRepository
+            .findByIdAndEmpresaId(dto.getServicioId(), empresaId)
+            .orElseThrow(() -> new IllegalArgumentException("Servicio no encontrado."));
 
-      // Actualizar o crear ClienteServicio
-      List<ClienteServicio> serviciosActuales = clienteServicioRepository.findByClienteId(id);
-      if (!serviciosActuales.isEmpty()) {
-        ClienteServicio cs = serviciosActuales.get(0);
+    List<ClienteServicio> contratos = clienteServicioRepository.findByClienteId(id);
+
+    ClienteServicio cs =
+        contratos.stream().min(Comparator.comparing(ClienteServicio::getId)).orElse(null);
+
+    boolean cambioServicio =
+        cs == null || !Objects.equals(cs.getServicio().getId(), servicio.getId());
+
+    if (cambioServicio && !"ACTIVO".equals(servicio.getEstado())) {
+      throw new IllegalArgumentException("El servicio seleccionado no está disponible.");
+    }
+
+    if (cs != null) {
+
+      final Long contratoId = cs.getId();
+
+      boolean tieneHistorial =
+          renovacionRepository.findByClienteId(id).stream()
+              .filter(r -> r.getClienteServicio() != null)
+              .filter(r -> Objects.equals(r.getClienteServicio().getId(), contratoId))
+              .anyMatch(r ->
+                  r.getEstado() != EstadoRenovacion.PENDIENTE
+                      || r.getPendienteDe() != null
+                      || !r.getSeguimientos().isEmpty());
+
+      if (cambioServicio && (tieneHistorial || contratos.size() > 1)) {
+        throw new IllegalArgumentException(
+            "No se puede cambiar un servicio con historial "
+                + "de renovación o múltiples contratos.");
+      }
+
+      if (!Objects.equals(cs.getFechaInicio(), dto.getFechaInicio())
+          || !Objects.equals(cs.getFechaFin(), dto.getFechaRenovacion())) {
+        throw new IllegalArgumentException(
+            "Las fechas del contrato vigente no pueden " + "modificarse desde este formulario.");
+      }
+
+      if (cambioServicio) {
         cs.setServicio(servicio);
-        if (dto.getFechaInicio() != null) cs.setFechaInicio(dto.getFechaInicio());
-        if (dto.getFechaRenovacion() != null) cs.setFechaFin(dto.getFechaRenovacion());
-        clienteServicioRepository.save(cs);
-      } else {
-        LocalDate fechaIni = dto.getFechaInicio() != null ? dto.getFechaInicio() : LocalDate.now();
-        LocalDate fechaFin =
-            dto.getFechaRenovacion() != null
-                ? dto.getFechaRenovacion()
-                : LocalDate.now().plusYears(1);
-        ClienteServicio cs =
-            ClienteServicio.builder()
-                .cliente(cliente)
-                .servicio(servicio)
-                .fechaInicio(fechaIni)
-                .fechaFin(fechaFin)
-                .estado(EstadoServicioCliente.ACTIVO)
-                .build();
         clienteServicioRepository.save(cs);
       }
+
+    } else {
+
+      cs =
+          clienteServicioRepository.save(
+              ClienteServicio.builder()
+                  .cliente(cliente)
+                  .servicio(servicio)
+                  .fechaInicio(dto.getFechaInicio())
+                  .fechaFin(dto.getFechaRenovacion())
+                  .estado(EstadoServicioCliente.ACTIVO)
+                  .build());
+    }
+
+    // Crear la renovación si el contrato todavía no tiene registros
+    final Long contratoId = cs.getId();
+
+    boolean tieneRenovacion =
+        renovacionRepository.findByClienteId(id).stream()
+            .anyMatch(r ->
+                r.getClienteServicio() != null
+                    && Objects.equals(r.getClienteServicio().getId(), contratoId));
+
+    if (!tieneRenovacion) {
+
+      renovacionRepository.save(
+          Renovacion.builder()
+              .empresa(cliente.getEmpresa())
+              .cliente(cliente)
+              .clienteServicio(cs)
+              .responsable(responsable)
+              .fechaVencimiento(cs.getFechaFin())
+              .diasAlerta(30)
+              .estado(EstadoRenovacion.PENDIENTE)
+              .build());
+
+      healthScoreService.recalcularYActualizarHealthScore(cliente);
     }
 
     return clienteRepository.save(cliente);
@@ -438,9 +526,16 @@ public class ClienteService implements IClienteService {
     if (cliente.getResponsable() != null) {
       dto.setResponsableId(cliente.getResponsable().getId());
     }
-    dto.setServicioContratado(cliente.getServicioContratado());
-    dto.setFechaInicio(cliente.getFechaInicio());
-    dto.setFechaRenovacion(cliente.getFechaRenovacion());
+
+    clienteServicioRepository.findByClienteId(cliente.getId()).stream()
+        .min(Comparator.comparing(ClienteServicio::getId))
+        .ifPresent(cs -> {
+          dto.setServicioId(cs.getServicio().getId());
+          dto.setServicioContratado(cs.getServicio().getNombre());
+          dto.setFechaInicio(cs.getFechaInicio());
+          dto.setFechaRenovacion(cs.getFechaFin());
+        });
+
     return dto;
   }
 
@@ -683,13 +778,25 @@ public class ClienteService implements IClienteService {
 
   @Override
   @Transactional(readOnly = true)
-  public List<EncuestaSatisfaccion> obtenerEncuestasPorCliente(Long clienteId) {
-    return encuestaSatisfaccionRepository.findByClienteId(clienteId);
+  public List<EncuestaCsat> obtenerEncuestasPorCliente(Long clienteId) {
+    return encuestaCsatRepository.findByClienteId(clienteId);
   }
 
   @Override
   @Transactional(readOnly = true)
   public List<Renovacion> obtenerRenovacionesPorCliente(Long clienteId) {
     return renovacionRepository.findByClienteId(clienteId);
+  }
+
+  private void validarFechasContrato(ClienteDto dto) {
+
+    if (dto.getFechaInicio() == null || dto.getFechaRenovacion() == null) {
+      throw new IllegalArgumentException("Las fechas del contrato son obligatorias.");
+    }
+
+    if (!dto.getFechaRenovacion().isAfter(dto.getFechaInicio())) {
+      throw new IllegalArgumentException(
+          "La fecha de renovación debe ser posterior " + "a la fecha de inicio.");
+    }
   }
 }

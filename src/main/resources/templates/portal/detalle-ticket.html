@@ -1,377 +1,562 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-
-    <title>Detalle del ticket - ServiClient</title>
-
-    <link rel="stylesheet" th:href="@{/css/portal.css}" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${ticket.numeroTicket + ' - Detalle del Ticket'}">TK-4005 - Detalle del Ticket</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+    </style>
 </head>
 
-<body>
-    <div class="portal-layout">
-        <!-- SIDEBAR -->
-        <aside class="portal-sidebar">
-            <div class="portal-brand">
-                <div class="portal-logo">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
-                        stroke-linejoin="round">
-                        <path d="M8.5 12.5l3-3a2.1 2.1 0 0 1 3 3l-4.8 4.8a4 4 0 0 1-5.7-5.6l4.9-4.9" />
-                        <path d="M15.5 11.5l-3 3a2.1 2.1 0 0 1-3-3l4.8-4.8a4 4 0 0 1 5.7 5.6l-4.9 4.9" />
-                    </svg>
-                </div>
+<body class="bg-slate-50 flex h-screen font-sans antialiased text-slate-800 overflow-hidden relative">
 
-                <div>
-                    <div class="portal-brand-name">ServiClient</div>
-                    <div class="portal-brand-subtitle">Portal del Cliente</div>
-                </div>
+    <!-- Barra lateral reutilizable -->
+    <th:block th:replace="~{portal/fragments/sidebar :: sidebar('tickets')}"></th:block>
+
+    <!-- ÁREA PRINCIPAL CON CONTENIDO Y SCROLL -->
+    <div class="flex-1 flex flex-col overflow-y-auto">
+
+        <!-- BARRA SUPERIOR (HEADER) -->
+        <header
+            class="h-16 bg-white border-b border-slate-200 sticky top-0 z-30 px-8 flex items-center justify-between flex-shrink-0">
+            <!-- Breadcrumbs -->
+            <div class="flex items-center gap-2 text-sm text-slate-500">
+                <a th:href="@{/portal/mis-tickets}" class="hover:text-slate-800 transition">Inicio</a>
+                <span>/</span>
+                <a th:href="@{/portal/mis-tickets}" class="hover:text-slate-800 transition">Mis tickets</a>
+                <span>/</span>
+                <span class="font-bold text-slate-900" th:text="${ticket.numeroTicket}">TK-4005</span>
             </div>
 
-            <nav class="portal-menu">
-                <a th:href="@{/portal/tickets}" class="portal-menu-link active">
-                    <svg class="portal-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2">
-                        <path
-                            d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V7z" />
-
-                        <path d="M9 9h6M9 12h6M9 15h3" />
-                    </svg>
-
-                    <span>Mis tickets</span>
+            <!-- Botón Volver y Perfil -->
+            <div class="flex items-center gap-6">
+                <a th:href="@{/portal/mis-tickets}"
+                    class="text-sm font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-2 transition">
+                    <i class="fa-solid fa-arrow-left text-xs"></i>
+                    <span>Volver a Mis tickets</span>
                 </a>
-
-                <a th:href="@{/portal/tickets/nuevo}" class="portal-menu-link">
-                    <svg class="portal-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2">
-                        <circle cx="12" cy="12" r="9" />
-
-                        <path d="M12 8v8M8 12h8" />
-                    </svg>
-
-                    <span>Nueva incidencia</span>
-                </a>
-            </nav>
-
-            <!-- TEMPORAL -->
-            <div class="portal-company-card">
-                <div class="portal-company-label">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M4 20h16" />
-                        <path d="M6 20V6h8v14" />
-                        <path d="M14 10h4v10" />
-                        <path d="M9 9h2M9 12h2M9 15h2" />
-                    </svg>
-
-                    <span>Tu empresa</span>
-                </div>
-
-                <div class="portal-company-name" th:text="${ticket.cliente.nombreComercial}">
-                    NovaTech Industries
-                </div>
-
-                <div class="portal-company-plan" th:text="${ticket.cliente.servicioContratado}">
-                    Plan SaaS Enterprise
+                <div class="flex items-center gap-3 pl-4 border-l border-slate-200">
+                    <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shadow-sm"
+                        th:text="${usuarioIniciales}">MV</div>
+                    <span class="text-sm font-semibold text-slate-800" th:text="${usuarioNombre}">Mariana Vargas</span>
                 </div>
             </div>
+        </header>
 
-            <div class="portal-user">
-                <div class="portal-user-card">
-                    <div class="portal-avatar" th:text="${ticket.contacto != null ? ticket.contacto.iniciales : 'CL'}">
-                        LM
+        <!-- CONTENIDO DEL TICKET -->
+        <main class="p-8 max-w-7xl mx-auto w-full space-y-6">
+
+            <!-- CABECERA DEL TICKET -->
+            <section
+                class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div class="space-y-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span
+                            class="px-2.5 py-1 rounded-full text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200"
+                            th:text="${ticket.numeroTicket}">TK-4005</span>
+
+                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5"
+                            th:classappend="${ticket.estado != null ? ticket.estado.cssClass : 'badge-status-open'}">
+                            <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
+                            <span
+                                th:text="${ticket.estado != null ? ticket.estado.etiqueta : 'Abierto'}">Resuelto</span>
+                        </span>
+
+                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1"
+                            th:classappend="${ticket.prioridad != null ? ticket.prioridad.cssClass : 'badge-priority-medium'}">
+                            <span class="font-bold">!</span>
+                            <span
+                                th:text="${'Urgencia ' + (ticket.prioridad != null ? ticket.prioridad.etiqueta : 'Media')}">Urgencia
+                                Media</span>
+                        </span>
+
+                        <span
+                            class="px-2.5 py-1 rounded-full text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200"
+                            th:text="${'Categoría: ' + (ticket.categoriaEntity != null ? ticket.categoriaEntity.nombre : 'Facturación & Cobranzas')}">Categoría:
+                            Facturación & Cobranzas</span>
                     </div>
 
-                    <div>
-                        <div class="portal-user-name"
-                            th:text="${ticket.contacto != null ? ticket.contacto.nombreCompleto : 'Cliente'}">
-                            Laura Méndez
-                        </div>
+                    <h1 class="text-2xl font-bold text-slate-900 tracking-tight" th:text="${ticket.asunto}">
+                        Actualización de razón social en comprobantes fiscales</h1>
 
-                        <div class="portal-user-email"
-                            th:text="${ticket.contacto != null ? ticket.contacto.email : ''}">
-                            laura@novatech.com
-                        </div>
+                    <p class="text-xs text-slate-500">
+                        <span>Creado el: </span>
+                        <span class="text-slate-700 font-medium"
+                            th:text="${ticket.createdAt != null ? (#temporals.format(ticket.createdAt, 'dd MMM, yyyy') + ' a las ' + #temporals.format(ticket.createdAt, 'hh:mm a')) : '19 Oct, 2026 a las 03:16 PM'}">19
+                            Oct, 2026 a las 03:16 PM</span>
+                        <span class="mx-2 font-bold text-slate-300">•</span>
+                        <span>Reportado por: </span>
+                        <span class="text-slate-700 font-medium"
+                            th:text="${ticket.contacto != null ? ticket.contacto.nombreCompleto + ' (' + (ticket.cliente != null ? ticket.cliente.nombreComercial : 'Global Logistics SA') + ')' : (usuarioNombre + ' (' + empresaNombre + ')')}">Mariana
+                            Vargas (Global Logistics SA)</span>
+                    </p>
+                </div>
+
+                <div class="flex-shrink-0 self-start md:self-auto">
+                    <div
+                        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-semibold">
+                        <i class="fa-solid fa-shield-halved text-indigo-600"></i>
+                        <span>Atendido por soporte ServiClient</span>
                     </div>
                 </div>
+            </section>
+
+            <!-- ALERTAS DE COMENTARIO ENVIADO O ERROR -->
+            <div th:if="${mensajeExito}" data-chat-feedback="success" role="alert"
+                class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm font-medium flex items-center gap-3">
+                <i class="fa-solid fa-circle-check text-base text-emerald-500"></i>
+                <span th:text="${mensajeExito}">Tu comentario fue enviado correctamente.</span>
             </div>
-        </aside>
 
-        <main class="portal-main">
-            <!-- TOPBAR -->
-            <header class="portal-topbar">
-                <div class="portal-breadcrumb">
-                    Inicio / Mis tickets /
-                    <strong th:text="${ticket.codigo}"> TK-4029 </strong>
-                </div>
+            <div th:if="${errorMessage}" data-chat-feedback="error" role="alert"
+                class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium flex items-center gap-3">
+                <i class="fa-solid fa-circle-exclamation text-base text-red-500"></i>
+                <span th:text="${errorMessage}">Error al enviar el comentario.</span>
+            </div>
 
-                <div class="portal-top-actions">
-                    <a th:href="@{/portal/tickets}" class="back-tickets-link">
-                        ← Volver a Mis tickets
-                    </a>
+            <!-- SECCIÓN DE DOS COLUMNAS -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
 
-                    <div class="topbar-separator"></div>
+                <!-- COLUMNA IZQUIERDA: CONVERSACIÓN CON SOPORTE -->
+                <div class="lg:col-span-2 space-y-6">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col">
 
-                    <div class="topbar-user">
-                        <div class="topbar-avatar"
-                            th:text="${ticket.contacto != null ? ticket.contacto.iniciales : 'CL'}">
-                            LM
+                        <!-- Header Conversación -->
+                        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                            <div class="flex items-center gap-2.5">
+                                <span class="text-indigo-600 text-base"><i class="fa-regular fa-comments"></i></span>
+                                <h2 class="text-sm font-bold text-slate-900">Conversación con soporte</h2>
+                            </div>
+                            <span id="chatContador" class="text-xs text-slate-400"
+                                th:text="${(ticket.mensajes != null ? ticket.mensajes.size() : 0) + ' mensajes intercambiados'}">0
+                                mensajes intercambiados</span>
                         </div>
 
-                        <strong th:text="${ticket.contacto != null ? ticket.contacto.nombreCompleto : 'Cliente'}">
-                            Laura Méndez
-                        </strong>
-                    </div>
-                </div>
-            </header>
+                        <!-- Mensajes -->
+                        <div id="chatMensajes" class="p-6 space-y-4" style="max-height: 400px; min-height: 230px;
+                                overflow-y: auto; overscroll-behavior: contain;">
 
-            <div class="portal-detail-content">
-                <!-- CABECERA -->
-                <section class="ticket-header-card">
-                    <div class="ticket-header-top">
-                        <div>
-                            <div class="ticket-badges">
-                                <span class="ticket-code" th:text="${ticket.codigo}">
-                                    TK-4029
-                                </span>
-
-                                <span class="ticket-status">
-                                    <span class="status-dot"></span>
-
-                                    <span th:text="${ticket.estado.etiqueta}">
-                                        En proceso
-                                    </span>
-                                </span>
-
-                                <span class="ticket-priority">
-                                    !
-                                    <span th:text="${ticket.prioridad.etiqueta}"> Alta </span>
-                                </span>
-
-                                <span class="ticket-category">
-                                    Categoría:
-                                    <span th:text="${ticket.categoria.etiqueta}">
-                                        Soporte técnico
-                                    </span>
-                                </span>
+                            <!-- Descripción inicial como primer mensaje si no hay mensajes en la lista -->
+                            <div th:if="${#lists.isEmpty(ticket.mensajes)}" class="flex items-start gap-3">
+                                <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-600 font-bold text-xs flex items-center justify-center flex-shrink-0"
+                                    th:text="${usuarioIniciales}">MV</div>
+                                <div class="flex flex-col items-start max-w-[75%]">
+                                    <div class="flex items-center gap-2 mb-1 text-xs text-slate-400">
+                                        <span class="font-bold text-slate-600" th:text="${usuarioNombre}">Mariana
+                                            Vargas</span>
+                                        <span class="whitespace-nowrap"
+                                            th:text="${ticket.createdAt != null ? #temporals.format(ticket.createdAt, 'HH:mm a') : '15:16 p. m.'}">15:16
+                                            p. m.</span>
+                                    </div>
+                                    <div class="w-fit bg-slate-100 text-slate-800 rounded-2xl rounded-tl-sm px-4 py-2.5 text-sm leading-relaxed break-words"
+                                        th:text="${ticket.descripcion}">
+                                        Se solicita actualizar la dirección fiscal en la plantilla de facturas emitidas.
+                                    </div>
+                                </div>
                             </div>
 
-                            <h1 th:text="${ticket.asunto}">Error al acceder al sistema</h1>
-                        </div>
-
-                        <div class="support-attended">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6l7-3z" />
-                                <path d="M9 12l2 2 4-4" />
-                            </svg>
-
-                            <span>Atendido por soporte ServiClient</span>
-                        </div>
-                    </div>
-
-                    <div class="ticket-meta">
-                        <span>
-                            Creado:
-                            <strong th:text="${#temporals.format(ticket.fechaCreacion, 'dd MMM yyyy HH:mm')}">
-                                12 Nov 2026 09:41
-                            </strong>
-                        </span>
-
-                        <span>•</span>
-
-                        <span>
-                            Reportado por:
-                            <strong th:text="${ticket.contacto != null ? ticket.contacto.nombreCompleto : 'Cliente'}">
-                                Laura Méndez
-                            </strong>
-                        </span>
-                    </div>
-                </section>
-
-                <div class="portal-detail-grid">
-                    <!-- CONVERSACION -->
-                    <section class="conversation-card">
-                        <div class="conversation-header">
-                            <h3>Conversación con soporte</h3>
-
-                            <span th:text="${ticket.mensajes.size()} + ' mensajes'">
-                                2 mensajes
-                            </span>
-                        </div>
-
-                        <div class="conversation-body">
-                            <div th:each="mensaje : ${ticket.mensajes}" th:if="${!mensaje.esNotaInterna}"
-                                class="message-row" th:classappend="${mensaje.esAgente} ? ' agent-row' : ' client-row'">
-                                <!-- Avatar del cliente -->
-                                <div th:if="${!mensaje.esAgente}" class="message-avatar client-avatar"
-                                    th:text="${mensaje.iniciales}">
-                                    LM
-                                </div>
-
-                                <div class="message-content">
-                                    <div class="message-author"
-                                        th:classappend="${mensaje.esAgente} ? ' agent-author' : ''">
-                                        <strong th:text="${mensaje.remitenteNombre}">
-                                            Laura Méndez
-                                        </strong>
-
-                                        <span th:if="${!mensaje.esAgente}" class="you-badge">
-                                            Tú
-                                        </span>
-
-                                        <span th:if="${mensaje.esAgente}" class="message-role">
-                                            Agente de Soporte
-                                        </span>
-
-                                        <span
-                                            th:text="${#temporals.format(mensaje.fechaCreacion, 'dd MMM yyyy • HH:mm')}">
-                                            12 Nov 2026 • 09:41
-                                        </span>
-                                    </div>
-
-                                    <div class="message-bubble" th:text="${mensaje.contenido}">
-                                        Mensaje
+                            <!-- Mensajes registrados -->
+                            <th:block th:each="msg : ${ticket.mensajes}">
+                                <!-- Mensaje del Cliente (izquierda) -->
+                                <div th:if="${msg.tipo != null and msg.tipo.name() == 'CLIENTE'}"
+                                    class="flex items-start gap-3">
+                                    <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-600 font-bold text-xs flex items-center justify-center flex-shrink-0"
+                                        th:text="${msg.iniciales}">MV</div>
+                                    <div class="flex flex-col items-start max-w-[75%]">
+                                        <div class="flex items-center gap-2 mb-1 text-xs text-slate-400">
+                                            <span class="font-bold text-slate-600"
+                                                th:text="${msg.remitenteNombre}">Mariana Vargas</span>
+                                            <span class="whitespace-nowrap"
+                                                th:text="${#temporals.format(msg.createdAt, 'HH:mm a')}">19:21 p.
+                                                m.</span>
+                                        </div>
+                                        <div class="w-fit bg-slate-100 text-slate-800 rounded-2xl rounded-tl-sm px-4 py-2.5 text-sm leading-relaxed break-words"
+                                            th:text="${msg.mensaje}">
+                                            Mensaje del cliente...
+                                        </div>
                                     </div>
                                 </div>
 
-                                <!-- Avatar del agente -->
-                                <div th:if="${mensaje.esAgente}" class="message-avatar agent-avatar"
-                                    th:text="${mensaje.iniciales}">
-                                    CR
+                                <!-- Mensaje del Agente (derecha) -->
+                                <div th:if="${msg.tipo != null and msg.tipo.name() == 'AGENTE'}"
+                                    class="flex items-start justify-end gap-3">
+                                    <div class="flex flex-col items-end max-w-[75%]">
+                                        <div class="flex items-center justify-end gap-2 mb-1 text-xs text-slate-400">
+                                            <span class="font-bold text-slate-600"
+                                                th:text="${msg.remitenteNombre}">Juan Pérez</span>
+                                            <span class="whitespace-nowrap"
+                                                th:text="${#temporals.format(msg.createdAt, 'HH:mm a')}">19:36 p.
+                                                m.</span>
+                                        </div>
+                                        <div class="w-fit bg-indigo-50 text-slate-800 rounded-2xl rounded-tr-sm px-4 py-2.5 text-sm leading-relaxed break-words"
+                                            th:text="${msg.mensaje}">
+                                            Respuesta del agente...
+                                        </div>
+                                    </div>
+                                    <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-600 font-bold text-xs flex items-center justify-center flex-shrink-0"
+                                        th:text="${msg.iniciales}">JP</div>
+                                </div>
+                            </th:block>
+
+                            <!-- Badge de estado actual -->
+                            <div class="flex justify-center pt-2">
+                                <div
+                                    class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-xs text-slate-500 font-medium">
+                                    <i class="fa-solid fa-arrows-left-right text-slate-400"></i>
+                                    <span
+                                        th:text="${(ticket.agente != null ? ticket.agente.nombreCompleto : 'Soporte') + ' cambió el estado a: '}">Soporte
+                                        cambió el estado a:</span>
+                                    <span class="font-bold text-slate-700"
+                                        th:text="${ticket.estado != null ? ticket.estado.etiqueta : 'Abierto'}">Abierto</span>
                                 </div>
                             </div>
+
                         </div>
-
-                        <!-- RESPUESTA -->
-                        <div class="portal-reply-box">
-                            <textarea placeholder="Escribe una respuesta para el equipo de soporte..."></textarea>
-
-                            <div class="portal-reply-actions">
-                                <button type="button" class="portal-btn portal-btn-secondary">
-                                    📎 Adjuntar archivo
-                                </button>
-
-                                <button type="button" class="portal-btn portal-btn-primary">
-                                    Enviar ➤
-                                </button>
+                        
+                        <!-- CAJA DE TEXTO PARA RESPONDER -->
+                        <div class="p-6 border-t border-slate-100 bg-white rounded-b-2xl">
+                            <div th:if="${ticket.estado != null and ticket.estado.name() == 'CERRADO'}"
+                                class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-500 text-xs text-center">
+                                Este ticket se encuentra cerrado y no admite nuevos comentarios.
                             </div>
+
+                            <form th:if="${ticket.estado == null or ticket.estado.name() != 'CERRADO'}"
+                                th:action="@{'/portal/tickets/' + ${ticket.id} + '/mensajes'}" method="post"
+                                class="space-y-4">
+                                <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}"
+                                    th:value="${_csrf.token}" />
+                                <div
+                                    class="border border-slate-200 rounded-2xl focus-within:border-indigo-600 focus-within:ring-2 focus-within:ring-indigo-100 transition p-3 bg-white">
+                                    <textarea name="contenido" rows="3" required
+                                        placeholder="Escribe una respuesta para el equipo de soporte..."
+                                        class="w-full text-sm outline-none resize-none placeholder-slate-400 text-slate-800"></textarea>
+
+                                    <div class="flex items-center justify-end pt-2 border-t border-slate-100">
+                                        <button type="submit"
+                                            class="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-md shadow-indigo-600/20 transition">
+                                            <span>Enviar</span>
+                                            <i class="fa-solid fa-paper-plane text-[10px]"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
                         </div>
-                    </section>
+                    </div>
+                </div>
 
-                    <!-- COLUMNA DERECHA -->
-                    <aside class="ticket-info-column">
-                        <!-- INFO -->
-                        <div class="ticket-info-card">
-                            <h3>Información del ticket</h3>
+                <!-- COLUMNA DERECHA: PANELES LATERALES -->
+                <div class="space-y-6">
 
-                            <div class="info-row">
-                                <span>Número</span>
-                                <strong th:text="${ticket.codigo}"> TK-4029 </strong>
-                            </div>
-
-                            <div class="info-row">
-                                <span>Estado</span>
-                                <strong th:text="${ticket.estado.etiqueta}">
-                                    En proceso
-                                </strong>
-                            </div>
-
-                            <div class="info-row">
-                                <span>Categoría</span>
-                                <strong th:text="${ticket.categoria.etiqueta}">
-                                    Soporte técnico
-                                </strong>
-                            </div>
-
-                            <div class="info-row">
-                                <span>Nivel de urgencia</span>
-                                <strong th:text="${ticket.prioridad.etiqueta}"> Alta </strong>
-                            </div>
-
-                            <div class="info-row">
-                                <span>Agente asignado</span>
-                                <strong
-                                    th:text="${ticket.agente != null ? ticket.agente.nombreCompleto : 'Pendiente de asignación'}">
-                                    Carlos R.
-                                </strong>
-                            </div>
-
-                            <div class="info-row">
-                                <span>Fecha creación</span>
-                                <strong th:text="${#temporals.format(ticket.fechaCreacion, 'dd MMM yyyy HH:mm')}">
-                                    12 Nov 2026
-                                </strong>
-                            </div>
-                        </div>
-
-                        <!-- ADJUNTOS -->
-                        <div class="ticket-info-card">
-                            <h3>
-                                Archivos adjuntos (<span th:text="${ticket.adjuntos.size()}">0</span>)
+                    <!-- 1. INFORMACIÓN DEL TICKET -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                        <div class="flex items-center gap-2 pb-3 border-b border-slate-100">
+                            <i class="fa-solid fa-circle-info text-indigo-600 text-sm"></i>
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900">Información del ticket
                             </h3>
-
-                            <div th:if="${ticket.adjuntos.isEmpty()}" class="empty-box">
-                                No hay archivos adjuntos.
-                            </div>
-
-                            <div th:each="adjunto : ${ticket.adjuntos}" class="attachment-row">
-                                <div class="attachment-icon">📄</div>
-
-                                <div class="attachment-info">
-                                    <strong th:text="${adjunto.nombreArchivo}">
-                                        error_log.txt
-                                    </strong>
-
-                                    <small th:text="${#numbers.formatDecimal(adjunto.tamano / 1024.0, 1, 0)} + ' KB'">
-                                        18 KB
-                                    </small>
-                                </div>
-
-                                <button type="button" class="attachment-download" title="Descargar">
-                                    ↓
-                                </button>
-                            </div>
                         </div>
 
-                        <!-- HISTORIAL -->
-                        <div class="ticket-info-card">
-                            <h3>Historial del ticket</h3>
+                        <dl class="space-y-3.5 text-xs">
+                            <div class="flex items-center justify-between">
+                                <dt class="text-slate-400 font-medium">Número</dt>
+                                <dd class="font-bold text-indigo-600" th:text="${ticket.numeroTicket}">TK-4005</dd>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <dt class="text-slate-400 font-medium">Estado</dt>
+                                <dd>
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                                        th:classappend="${ticket.estado != null ? ticket.estado.cssClass : 'badge-status-resolved'}"
+                                        th:text="${ticket.estado != null ? ticket.estado.etiqueta : 'Resuelto'}">Resuelto</span>
+                                </dd>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <dt class="text-slate-400 font-medium">Categoría</dt>
+                                <dd class="font-semibold text-slate-800"
+                                    th:text="${ticket.categoriaEntity != null ? ticket.categoriaEntity.nombre : 'Facturación & Cobranzas'}">
+                                    Facturación & Cobranzas</dd>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <dt class="text-slate-400 font-medium">Nivel de urgencia</dt>
+                                <dd class="font-semibold text-slate-800 flex items-center gap-1.5">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                    <span
+                                        th:text="${ticket.prioridad != null ? ticket.prioridad.etiqueta : 'Media'}">Media</span>
+                                </dd>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <dt class="text-slate-400 font-medium">Agente asignado</dt>
+                                <dd class="flex items-center gap-1.5 font-semibold text-slate-800">
+                                    <span
+                                        class="w-5 h-5 rounded-full bg-slate-900 text-white font-bold text-[9px] flex items-center justify-center"
+                                        th:text="${ticket.agente != null ? ticket.agente.iniciales : 'AS'}">AS</span>
+                                    <span
+                                        th:text="${ticket.agente != null ? ticket.agente.nombreCompleto : 'Ana Silva'}">Ana
+                                        Silva</span>
+                                </dd>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <dt class="text-slate-400 font-medium">Fecha de creación</dt>
+                                <dd class="font-semibold text-slate-800"
+                                    th:text="${ticket.createdAt != null ? (#temporals.format(ticket.createdAt, 'dd MMM, yyyy') + ' • ' + #temporals.format(ticket.createdAt, 'HH:mm')) : '19 Oct, 2026 • 15:16'}">
+                                    19 Oct, 2026 • 15:16</dd>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <dt class="text-slate-400 font-medium">Última actualización</dt>
+                                <dd class="font-semibold text-slate-800">Reciente</dd>
+                            </div>
+                        </dl>
+                    </div>
 
-                            <div class="history-timeline">
-                                <div th:each="evento : ${ticket.historial}" class="history-item" th:classappend="${
-             evento.tipoEvento == 'RESPUESTA' ? ' history-response' :
-             evento.tipoEvento == 'ESTADO' ? ' history-status' :
-             evento.tipoEvento == 'ASIGNACION' ? ' history-assignment' :
-             ' history-created'
-         }">
-                                    <span class="history-dot"></span>
+                    <!-- 2. ARCHIVOS ADJUNTOS -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                        <div class="flex items-center gap-2 pb-3 border-b border-slate-100">
+                            <i class="fa-solid fa-folder-open text-indigo-600 text-sm"></i>
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900"
+                                th:text="${'Archivos adjuntos (' + (ticket.adjuntos != null ? ticket.adjuntos.size() : 0) + ')'}">
+                                Archivos adjuntos (0)</h3>
+                        </div>
 
-                                    <div class="history-content">
-                                        <strong th:text="${
-                evento.tipoEvento == 'RESPUESTA' ? 'Respuesta enviada por soporte' :
-                evento.tipoEvento == 'ESTADO' ? 'Estado actualizado' :
-                evento.tipoEvento == 'ASIGNACION' ? 'Ticket asignado' :
-                evento.tipoEvento == 'CREACION' ? 'Ticket creado' :
-                evento.tipoEvento
-            }">
-                                            Ticket creado
-                                        </strong>
+                        <div class="space-y-2.5">
+                            <div th:if="${#lists.isEmpty(ticket.adjuntos)}"
+                                class="py-6 text-center text-slate-400 text-xs">
+                                <i class="fa-regular fa-folder-open text-2xl mb-1 block text-slate-300"></i>
+                                No hay archivos adjuntos en este ticket.
+                            </div>
 
-                                        <p th:text="${evento.detalle}">Detalle del evento</p>
-
-                                        <small
-                                            th:text="${#temporals.format(evento.fechaCreacion, 'dd MMM yyyy • HH:mm')}">
-                                            12 Nov 2026 • 09:41
-                                        </small>
+                            <div th:each="adj : ${ticket.adjuntos}"
+                                class="flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:border-indigo-300 transition group bg-slate-50/50">
+                                <div class="flex items-center gap-3">
+                                    <div
+                                        class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center flex-shrink-0">
+                                        <i class="fa-regular fa-file"></i>
+                                    </div>
+                                    <div class="space-y-0.5">
+                                        <p class="text-xs font-bold text-slate-800 group-hover:text-indigo-600 transition truncate max-w-[150px]"
+                                            th:text="${adj.nombreArchivo}">archivo.pdf</p>
+                                        <p class="text-[10px] text-slate-400"
+                                            th:text="${adj.tamano != null ? (adj.tamano / 1024) + ' KB' : 'Adjunto'}">24
+                                            KB</p>
                                     </div>
                                 </div>
+                                <a th:href="@{'/portal/tickets/' + ${ticket.id} + '/adjuntos/' + ${adj.id}}"
+                                    target="_blank" class="text-slate-400 hover:text-slate-700 p-1">
+                                    <i class="fa-solid fa-download text-xs"></i>
+                                </a>
                             </div>
                         </div>
-                    </aside>
+
+
+                        <!-- Subir nuevos adjuntos a un ticket existente -->
+                        <form id="formSubirAdjuntos"
+                            th:if="${ticket.estado == null or ticket.estado.name() != 'CERRADO'}"
+                            th:action="@{/portal/tickets/{id}/adjuntos(id=${ticket.id})}" method="post"
+                            enctype="multipart/form-data" class="pt-4 border-t border-slate-100 space-y-2">
+
+                            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}"
+                                th:value="${_csrf.token}" />
+
+                            <input type="file" id="adjuntosNuevos" name="archivos" multiple
+                                accept=".pdf,.png,.jpg,.jpeg,.txt" class="sr-only" />
+
+                            <label for="adjuntosNuevos" id="botonAgregarAdjuntos" class="flex items-center justify-center gap-2 w-full py-2.5 px-3
+                                    rounded-xl border border-indigo-200 bg-indigo-50
+                                    text-indigo-700 text-xs font-semibold cursor-pointer
+                                    hover:bg-indigo-100 transition">
+                                <i class="fa-solid fa-plus"></i>
+                                <span id="textoBotonAdjuntos">Agregar archivos</span>
+                            </label>
+
+                            <p class="text-[11px] text-slate-400 text-center">
+                                PDF, PNG, JPG o TXT · Máx. 20 MB por archivo
+                            </p>
+
+
+                            <p id="errorAdjuntosTicket" role="alert"
+                                class="hidden rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 text-center">
+                            </p>
+
+                        </form>
+
+
+                    </div>
+
+                    <!-- 3. HISTORIAL DEL TICKET -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                        <div class="flex items-center gap-2 pb-3 border-b border-slate-100">
+                            <i class="fa-solid fa-clock-rotate-left text-indigo-600 text-sm"></i>
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900">Historial del ticket
+                            </h3>
+                        </div>
+
+                        <!-- Si no hay historial aún -->
+                        <div th:if="${#lists.isEmpty(ticket.historial)}"
+                            class="py-4 text-center text-slate-400 text-xs">
+                            <i class="fa-regular fa-clock text-xl mb-1 block text-slate-300"></i>
+                            Sin eventos registrados en este ticket.
+                        </div>
+
+                        <!-- Línea de tiempo dinámica -->
+                        <div th:if="${!#lists.isEmpty(ticket.historial)}"
+                            class="relative pl-5 space-y-5 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+                            <div th:each="h : ${ticket.historial}" class="relative">
+                                <span
+                                    class="absolute -left-5 top-1 w-2.5 h-2.5 rounded-full bg-indigo-600 ring-4 ring-white"></span>
+                                <div class="text-xs space-y-0.5">
+                                    <p class="font-bold text-slate-900" th:text="${h.tipoEvento}">Ticket creado</p>
+                                    <p class="text-slate-500 text-[11px]"
+                                        th:text="${h.descripcion != null ? h.descripcion : (h.valorNuevo != null ? h.valorNuevo : '')}">
+                                        Descripción del evento
+                                    </p>
+                                    <p class="text-slate-400 text-[10px]"
+                                        th:text="${h.createdAt != null ? (#temporals.format(h.createdAt, 'dd MMM, yyyy') + ' • ' + #temporals.format(h.createdAt, 'hh:mm a')) : ''}">
+                                        08 Nov, 2026 • 07:27 PM
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                 </div>
+
             </div>
+
         </main>
     </div>
+
+
+    <!-- Modales reutilizables del Portal Cliente -->
+    <th:block th:replace="~{portal/fragments/modales-cuenta :: miCuenta}"></th:block>
+    <th:block th:replace="~{portal/fragments/modales-cuenta :: cambiarPassword}"></th:block>
+
+
+    <!-- SCRIPTS -->
+    <script th:inline="javascript">
+        const userBtn = document.getElementById('userDropdownBtn');
+        const userDropdown = document.getElementById('userDropdown');
+
+        const miCuentaModal = document.getElementById('miCuentaModal');
+        const passModal = document.getElementById('passwordModal');
+
+        const openMiCuentaBtn = document.getElementById('openMiCuentaModalBtn');
+        const closeMiCuentaBtn = document.getElementById('closeMiCuentaModalBtn');
+        const closeMiCuentaFooterBtn = document.getElementById('closeMiCuentaFooterBtn');
+        const switchToPassBtn = document.getElementById('switchToPasswordModalBtn');
+
+        const openPassBtn = document.getElementById('openPasswordModalBtn');
+        const closePassBtn = document.getElementById('closePasswordModalBtn');
+        const cancelPassBtn = document.getElementById('cancelPasswordModalBtn');
+
+        if (userBtn && userDropdown) {
+            userBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                userDropdown.classList.toggle('hidden');
+            });
+            document.addEventListener('click', (e) => {
+                if (!userDropdown.contains(e.target) && !userBtn.contains(e.target)) {
+                    userDropdown.classList.add('hidden');
+                }
+            });
+        }
+
+        function abrirMiCuenta() {
+            if (miCuentaModal) miCuentaModal.classList.remove('hidden');
+            if (userDropdown) userDropdown.classList.add('hidden');
+        }
+        function cerrarMiCuenta() {
+            if (miCuentaModal) miCuentaModal.classList.add('hidden');
+        }
+
+        function abrirPassword() {
+            if (passModal) passModal.classList.remove('hidden');
+            if (userDropdown) userDropdown.classList.add('hidden');
+            if (miCuentaModal) miCuentaModal.classList.add('hidden');
+        }
+        function cerrarPassword() {
+            if (passModal) passModal.classList.add('hidden');
+        }
+
+        if (openMiCuentaBtn) openMiCuentaBtn.addEventListener('click', abrirMiCuenta);
+        if (closeMiCuentaBtn) closeMiCuentaBtn.addEventListener('click', cerrarMiCuenta);
+        if (closeMiCuentaFooterBtn) closeMiCuentaFooterBtn.addEventListener('click', cerrarMiCuenta);
+        if (switchToPassBtn) switchToPassBtn.addEventListener('click', abrirPassword);
+
+        if (openPassBtn) openPassBtn.addEventListener('click', abrirPassword);
+        if (closePassBtn) closePassBtn.addEventListener('click', cerrarPassword);
+        if (cancelPassBtn) cancelPassBtn.addEventListener('click', cerrarPassword);
+
+        if (miCuentaModal) {
+            miCuentaModal.addEventListener('click', (e) => {
+                if (e.target === miCuentaModal) cerrarMiCuenta();
+            });
+        }
+        if (passModal) {
+            passModal.addEventListener('click', (e) => {
+                if (e.target === passModal) cerrarPassword();
+            });
+        }
+
+        /*[# th:if="${abrirModalPassword}"]*/
+        abrirPassword();
+        /*[/]*/
+    </script>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const form = document.getElementById('formSubirAdjuntos');
+            if (!form) return;
+
+            const input = document.getElementById('adjuntosNuevos');
+            const error = document.getElementById('errorAdjuntosTicket');
+            const texto = document.getElementById('textoBotonAdjuntos');
+
+            input.addEventListener('change', () => {
+                const archivos = Array.from(input.files || []);
+                if (!archivos.length) return;
+
+                const maxArchivo = 20 * 1024 * 1024;
+                const maxTotal = 45 * 1024 * 1024;
+                const total = archivos.reduce((s, a) => s + a.size, 0);
+
+                const grande = archivos.find(a => a.size > maxArchivo);
+                const formatoInvalido = archivos.find(a =>
+                    !/\.(pdf|png|jpe?g|txt)$/i.test(a.name)
+                );
+
+                let mensaje = '';
+
+                if (grande) {
+                    mensaje = 'El archivo supera los 20 MB permitidos. Selecciona uno más pequeño.';
+                } else if (total > maxTotal) {
+                    mensaje = 'Los archivos superan el límite total de 45 MB.';
+                } else if (formatoInvalido) {
+                    mensaje = 'Formato no permitido. Usa PDF, PNG, JPG o TXT.';
+                }
+
+                if (mensaje) {
+                    error.textContent = mensaje;
+                    error.classList.remove('hidden');
+                    input.value = '';
+                    return;
+                }
+
+                error.classList.add('hidden');
+                texto.textContent = 'Subiendo archivos...';
+
+                form.requestSubmit();
+            });
+        });
+    </script>
+
+    <script defer th:src="@{/js/chat-auto.js(v=4)}"></script>
 </body>
 
 </html>

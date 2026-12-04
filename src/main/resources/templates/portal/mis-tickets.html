@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mesa de Ayuda - ServiClient</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        .badge-priority-critical {
+            background-color: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fee2e2;
+        }
+
+        .badge-priority-high {
+            background-color: #fff1f2;
+            color: #e11d48;
+            border: 1px solid #ffe4e6;
+        }
+
+        .badge-priority-medium {
+            background-color: #fffbeb;
+            color: #d97706;
+            border: 1px solid #fef3c7;
+        }
+
+        .badge-priority-low {
+            background-color: #f1f5f9;
+            color: #475569;
+            border: 1px solid #e2e8f0;
+        }
+
+        .badge-status-open {
+            background-color: #eff6ff;
+            color: #2563eb;
+        }
+
+        .badge-status-in-progress {
+            background-color: #f5f3ff;
+            color: #7c3aed;
+        }
+
+        .badge-status-pending {
+            background-color: #fff7ed;
+            color: #ea580c;
+        }
+
+        .badge-status-resolved {
+            background-color: #ecfdf5;
+            color: #059669;
+        }
+
+        .badge-status-closed {
+            background-color: #f3f4f6;
+            color: #4b5563;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 flex h-screen font-sans antialiased text-slate-800 overflow-hidden relative">
+
+    <!-- Barra lateral reutilizable -->
+    <th:block th:replace="~{portal/fragments/sidebar :: sidebar('tickets')}"></th:block>
+
+    <!-- Contenedor de contenido -->
+    <main class="flex-1 flex flex-col overflow-y-auto">
+        <!-- Header superior -->
+        <header
+            class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 flex-shrink-0 sticky top-0 z-20">
+            <div class="flex items-center gap-2 text-sm text-slate-500">
+                <span>Inicio</span>
+                <span>&rsaquo;</span>
+                <span class="text-slate-800 font-medium">Mesa de Ayuda</span>
+            </div>
+
+            <div class="flex items-center gap-4">
+                <!-- Notificaciones Dropdown -->
+                <div class="relative">
+                    <button id="notificationBtn" type="button"
+                        class="text-slate-400 hover:text-slate-600 relative transition">
+                        <i class="fa-regular fa-bell text-lg"></i>
+                        <!-- Indicador rojo (Badge) -->
+
+                        <span th:if="${!encuestasPendientes.isEmpty()
+                            or !renovacionesPendientes.isEmpty()}" class="absolute -top-1 -right-1 flex h-4 w-4
+                            items-center justify-center rounded-full bg-rose-500
+                            text-[10px] font-bold text-white shadow-sm" th:text="${encuestasPendientes.size()
+                            + renovacionesPendientes.size()}">
+                            1
+                        </span>
+
+                    </button>
+
+                    <!-- Menú Desplegable -->
+                    <div id="notificationDropdown"
+                        class="hidden absolute top-full right-0 mt-3 w-80 bg-white rounded-2xl shadow-2xl border border-slate-100 z-50 overflow-hidden">
+                        <div class="p-3 border-b border-slate-100 bg-slate-50">
+                            <h4 class="text-[11px] font-bold text-slate-800 uppercase tracking-wider">Notificaciones
+                            </h4>
+                        </div>
+                        <div class="max-h-72 overflow-y-auto">
+
+
+                            <!-- Notificaciones de renovación -->
+                            <button type="button" th:each="r : ${renovacionesPendientes}"
+                                th:data-modal-id="|modalRenovacion-${r.id}|" data-abrir-renovacion class="w-full text-left p-4 border-b
+                                    border-slate-100 hover:bg-indigo-50 transition">
+
+                                <div class="flex gap-3">
+
+                                    <i class="fa-solid fa-file-contract
+                                        text-indigo-600 mt-1"></i>
+
+                                    <div>
+                                        <p class="text-xs font-bold text-slate-800">
+                                            Propuesta de renovación
+                                        </p>
+
+                                        <p class="text-xs text-slate-500 mt-1">
+                                            Nuevo vencimiento:
+                                            <strong th:text="${#temporals.format(
+                                                 r.fechaPropuesta, 'dd/MM/yyyy')}"></strong>
+                                        </p>
+
+                                        <p class="text-xs text-indigo-600 mt-2">
+                                            Revisar propuesta
+                                        </p>
+                                    </div>
+
+                                </div>
+                            </button>
+
+
+
+                            <!-- Lista de Encuestas Pendientes -->
+                            <div th:if="${!encuestasPendientes.isEmpty()}">
+                                <button type="button" th:each="encuesta : ${encuestasPendientes}"
+                                    th:data-id="${encuesta.id}"
+                                    th:data-ticket="${encuesta.ticket != null ? encuesta.ticket.numeroTicket : ''}"
+                                    onclick="abrirModalEncuesta(this.getAttribute('data-id'), this.getAttribute('data-ticket'))"
+                                    class="w-full text-left p-4 border-b border-slate-50 hover:bg-slate-50 transition">
+                                    <div class="flex gap-3">
+                                        <div
+                                            class="w-8 h-8 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center flex-shrink-0 mt-1">
+                                            <i class="fa-solid fa-star text-xs"></i>
+                                        </div>
+                                        <div>
+                                            <p class="text-xs font-bold text-slate-800">Encuesta de servicio</p>
+                                            <p class="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                                                El ticket <span class="font-bold text-slate-700"
+                                                    th:text="${encuesta.ticket != null ? encuesta.ticket.numeroTicket : ''}"></span>
+                                                fue resuelto. ¡Déjanos tu opinión!
+                                            </p>
+                                            <p class="text-[10px] text-indigo-600 font-semibold mt-1">Calificar ahora →
+                                            </p>
+                                        </div>
+                                    </div>
+                                </button>
+                            </div>
+
+                            <!-- Estado vacío -->
+                            <div th:if="${#lists.isEmpty(encuestasPendientes) and #lists.isEmpty(renovacionesPendientes)}"
+                                class="p-6 text-center text-slate-400">
+                                <i class="fa-regular fa-bell-slash text-2xl mb-2 opacity-50"></i>
+                                <p class="text-xs">No tienes notificaciones nuevas.</p>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3 pl-4 border-l border-slate-200">
+                    <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-sm"
+                        th:text="${usuarioIniciales}">CL</div>
+                    <span class="text-sm font-semibold text-slate-700" th:text="${usuarioNombre}">Contacto</span>
+                </div>
+            </div>
+        </header>
+
+        <div class="p-8 max-w-7xl mx-auto w-full space-y-6">
+
+
+            <div th:if="${successMessage}" class="p-4 rounded-xl bg-emerald-50
+            border border-emerald-200 text-emerald-700 text-sm" th:text="${successMessage}">
+            </div>
+
+            <div th:if="${errorMessage}" class="p-4 rounded-xl bg-rose-50
+            border border-rose-200 text-rose-700 text-sm" th:text="${errorMessage}">
+            </div>
+
+            <!-- Encabezado y botón Nuevo Ticket -->
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-900">Mesa de Ayuda</h2>
+                    <p class="text-sm text-slate-500 mt-1">Gestiona y realiza seguimiento a las solicitudes de soporte
+                        de tu empresa.</p>
+                </div>
+                <a th:href="@{/portal/tickets/nuevo}"
+                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium shadow-md shadow-indigo-600/20 transition">
+                    <i class="fa-solid fa-plus text-sm"></i>
+                    <span>Nuevo ticket</span>
+                </a>
+            </div>
+
+            <!-- 5 KPIs Superiores -->
+            <div class="grid grid-cols-5 gap-4">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div
+                        class="flex items-center justify-between text-slate-500 text-xs font-semibold tracking-wider uppercase">
+                        <span>Tickets Abiertos</span>
+                        <i class="fa-regular fa-folder"></i>
+                    </div>
+                    <div class="text-3xl font-extrabold text-slate-900 mt-4" th:text="${kpiAbiertos}">0</div>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div
+                        class="flex items-center justify-between text-slate-500 text-xs font-semibold tracking-wider uppercase">
+                        <span>En Proceso</span>
+                        <i class="fa-solid fa-arrows-rotate text-indigo-500"></i>
+                    </div>
+                    <div class="text-3xl font-extrabold text-slate-900 mt-4" th:text="${kpiEnProceso}">0</div>
+                </div>
+
+                <!-- Recuadro Críticos -->
+                <div class="bg-white p-5 rounded-2xl border-2 border-rose-200 shadow-sm flex flex-col justify-between">
+                    <div
+                        class="flex items-center justify-between text-rose-600 text-xs font-semibold tracking-wider uppercase">
+                        <span>Críticos</span>
+                        <i class="fa-solid fa-triangle-exclamation text-rose-500"></i>
+                    </div>
+                    <div class="text-3xl font-extrabold text-rose-600 mt-4" th:text="${kpiCriticos}">0</div>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div
+                        class="flex items-center justify-between text-slate-500 text-xs font-semibold tracking-wider uppercase">
+                        <span>Pendientes</span>
+                        <i class="fa-regular fa-clock text-slate-400"></i>
+                    </div>
+                    <div class="text-3xl font-extrabold text-slate-900 mt-4" th:text="${kpiPendientes}">0</div>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div
+                        class="flex items-center justify-between text-rose-500 text-xs font-semibold tracking-wider uppercase">
+                        <span>Fuera de SLA</span>
+                        <i class="fa-solid fa-ban text-rose-500"></i>
+                    </div>
+                    <div class="text-3xl font-extrabold text-rose-600 mt-4" th:text="${kpiFueraDeSla}">0</div>
+                </div>
+            </div>
+
+            <!-- Filtros de búsqueda -->
+            <form th:action="@{/portal/mis-tickets}" method="get"
+                class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
+                <div class="flex-1 relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-4 top-3 text-slate-400 text-sm"></i>
+                    <input type="text" name="busqueda" th:value="${busqueda}"
+                        placeholder="Buscar tickets, código, asunto..."
+                        class="w-full pl-10 pr-4 py-1.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-indigo-500">
+                </div>
+
+                <select name="estado"
+                    class="text-sm px-3 py-1.5 rounded-xl border border-slate-200 text-slate-600 focus:outline-none focus:border-indigo-500">
+                    <option value="">Todos los estados</option>
+                    <option th:each="est : ${estados}" th:value="${est}" th:text="${est.etiqueta}"
+                        th:selected="${est == estadoSeleccionado}"></option>
+                </select>
+
+                <select name="prioridad"
+                    class="text-sm px-3 py-1.5 rounded-xl border border-slate-200 text-slate-600 focus:outline-none focus:border-indigo-500">
+                    <option value="">Todas las prioridades</option>
+                    <option th:each="prio : ${prioridades}" th:value="${prio}" th:text="${prio.etiqueta}"
+                        th:selected="${prio == prioridadSeleccionada}"></option>
+                </select>
+
+                <button type="submit"
+                    class="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-xl transition">
+                    Filtrar
+                </button>
+            </form>
+
+            <!-- Tabla de datos -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr
+                            class="border-b border-slate-200 bg-slate-50/60 text-slate-400 font-semibold text-xs uppercase tracking-wider">
+                            <th class="py-4 px-6">ID</th>
+                            <th class="py-4 px-6">Asunto</th>
+                            <th class="py-4 px-6">Agente</th>
+                            <th class="py-4 px-6">Categoría</th>
+                            <th class="py-4 px-6">Prioridad</th>
+                            <th class="py-4 px-6">Estado</th>
+                            <th class="py-4 px-6 text-right">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        <tr th:if="${#lists.isEmpty(tickets)}">
+                            <td colspan="7" class="py-10 text-center text-slate-400">
+                                <i class="fa-regular fa-folder-open text-3xl mb-2 block"></i>
+                                No se encontraron tickets registrados.
+                            </td>
+                        </tr>
+                        <tr th:each="t : ${tickets}" class="hover:bg-slate-50/80 transition">
+                            <td class="py-4 px-6 font-bold text-slate-800" th:text="${t.numeroTicket}">TK-8634</td>
+                            <td class="py-4 px-6 font-semibold text-slate-800">
+                                <a th:href="@{'/portal/tickets/' + ${t.id}}"
+                                    class="hover:text-indigo-600 hover:underline" th:text="${t.asunto}">
+                                    error página
+                                </a>
+                            </td>
+                            <td class="py-4 px-6 text-slate-500"
+                                th:text="${t.agente != null ? t.agente.nombreCompleto : 'Sin asignar'}">Sin asignar</td>
+                            <td class="py-4 px-6 text-slate-500"
+                                th:text="${t.categoriaEntity != null ? t.categoriaEntity.nombre : 'Soporte Técnico'}">
+                                Soporte Técnico</td>
+                            <td class="py-4 px-6">
+                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold"
+                                    th:classappend="${t.prioridad != null ? t.prioridad.cssClass : 'badge-priority-medium'}"
+                                    th:text="${t.prioridad != null ? t.prioridad.etiqueta : 'Media'}">Media</span>
+                            </td>
+                            <td class="py-4 px-6">
+                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold"
+                                    th:classappend="${t.estado != null ? t.estado.cssClass : 'badge-status-open'}"
+                                    th:text="${t.estado != null ? t.estado.etiqueta : 'Abierto'}">Abierto</span>
+                            </td>
+                            <td class="py-4 px-6 text-right">
+                                <a th:href="@{'/portal/tickets/' + ${t.id}}"
+                                    class="text-indigo-600 hover:text-indigo-800 font-semibold text-xs transition">
+                                    Ver Detalle &rarr;
+                                </a>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </main>
+
+
+
+    <!-- MODAL DE RENOVACIÓN DEL PORTAL CLIENTE -->
+    <div th:each="r : ${renovacionesPendientes}" th:id="|modalRenovacion-${r.id}|" data-modal-renovacion class="hidden fixed inset-0 z-[70] flex items-center
+            justify-center bg-slate-900/60 p-4">
+
+        <div role="dialog" aria-modal="true" aria-label="Responder propuesta de renovación" class="relative bg-white rounded-2xl shadow-2xl
+                w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
+
+            <button type="button" data-cerrar-renovacion aria-label="Cerrar" class="absolute top-4 right-5 text-slate-400
+                       hover:text-slate-700 text-2xl">
+                &times;
+            </button>
+
+            <h3 class="text-xl font-bold text-slate-900 mb-2">
+                Propuesta de renovación
+            </h3>
+
+            <p class="text-sm text-slate-500 mb-5">
+                Revisa la propuesta para continuar con tu servicio.
+            </p>
+
+            <div class="bg-slate-50 rounded-xl p-4 space-y-2 mb-5">
+
+                <p class="font-bold text-slate-900" th:text="${r.servicio}"></p>
+
+                <p class="text-sm text-slate-600">
+                    Vencimiento actual:
+                    <strong th:text="${#temporals.format(
+                    r.fechaVencimiento, 'dd/MM/yyyy')}"></strong>
+                </p>
+
+                <p class="text-sm text-indigo-700">
+                    Nueva fecha propuesta:
+                    <strong th:text="${#temporals.format(
+                    r.fechaPropuesta, 'dd/MM/yyyy')}"></strong>
+                </p>
+
+                <p th:if="${r.mensajePropuesta != null
+                      and !r.mensajePropuesta.isBlank()}" class="text-sm text-slate-600"
+                    th:text="${r.mensajePropuesta}"></p>
+            </div>
+
+            <div th:if="${puedeResponderRenovacion}">
+
+                <!-- ACEPTAR O RECHAZAR -->
+                <form th:action="@{/portal/mis-tickets/renovaciones/{id}/responder(id=${r.id})}" method="post">
+
+                    <textarea name="mensaje" rows="2" placeholder="Comentario o motivo (opcional)" class="w-full p-3 rounded-xl border
+                                 border-slate-200 text-sm mb-3"></textarea>
+
+                    <div class="flex flex-wrap gap-2 mb-5">
+
+                        <button type="submit" name="accion" value="ACEPTAR" class="px-4 py-2 rounded-lg bg-emerald-600
+                                   text-white text-sm font-semibold">
+                            Aceptar
+                        </button>
+
+                        <button type="submit" name="accion" value="RECHAZAR" class="px-4 py-2 rounded-lg bg-amber-500
+                                   text-white text-sm font-semibold">
+                            Rechazar y negociar
+                        </button>
+
+                        <button type="submit" name="accion" value="RECHAZAR_DEFINITIVO"
+                            onclick="return confirm('¿Seguro que no deseas renovar el contrato?')" class="px-4 py-2 rounded-lg bg-rose-600
+                                   text-white text-sm font-semibold">
+                            Rechazar definitivamente
+                        </button>
+
+                    </div>
+                </form>
+
+                <!-- CONTRAOFERTA -->
+                <form th:action="@{/portal/mis-tickets/renovaciones/{id}/responder(id=${r.id})}" method="post"
+                    class="border-t border-slate-200 pt-4 space-y-3">
+
+                    <input type="hidden" name="accion" value="CONTRAOFERTA">
+
+                    <h4 class="font-bold text-slate-800 text-sm">
+                        Enviar contraoferta
+                    </h4>
+
+                    <input type="date" name="nuevaFecha" required class="w-full p-3 rounded-xl
+                              border border-slate-200 text-sm">
+
+                    <textarea name="mensaje" rows="2" placeholder="Explica las condiciones de tu propuesta" class="w-full p-3 rounded-xl border
+                                 border-slate-200 text-sm"></textarea>
+
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600
+                               text-white text-sm font-semibold">
+                        Enviar contraoferta
+                    </button>
+                </form>
+
+            </div>
+
+            <p th:unless="${puedeResponderRenovacion}" class="text-sm text-amber-700">
+                Solo el contacto principal puede responder esta propuesta.
+            </p>
+
+        </div>
+    </div>
+
+
+    <!-- MODAL MI CUENTA -->
+    <th:block th:replace="~{portal/fragments/modales-cuenta :: miCuenta}"></th:block>
+
+    <!-- MODAL CAMBIAR CONTRASEÑA -->
+    <th:block th:replace="~{portal/fragments/modales-cuenta :: cambiarPassword}"></th:block>
+
+    <!-- ========================================================================= -->
+
+
+    <!-- ========================================================================= -->
+    <!-- MODAL FLOTANTE: ENCUESTA CSAT -->
+    <!-- ========================================================================= -->
+
+    <!-- MODAL FLOTANTE: ENCUESTA CSAT -->
+    <div id="encuestaCsatModal"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+
+        <div role="dialog" aria-modal="true" aria-labelledby="csatTitulo" class="relative bg-white rounded-3xl shadow-2xl w-full max-w-md
+               max-h-[90vh] overflow-y-auto p-6 sm:p-8">
+
+            <!-- Cerrar -->
+            <button type="button" id="closeEncuestaModalBtn" aria-label="Cerrar encuesta" class="absolute top-4 right-4 w-9 h-9 rounded-full
+                   flex items-center justify-center text-slate-400
+                   hover:bg-slate-100 hover:text-slate-700 transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+            <!-- Encabezado -->
+            <div class="text-center mb-6">
+                <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-indigo-50
+                        text-indigo-600 flex items-center justify-center text-2xl">
+                    <i class="fa-regular fa-comment-dots"></i>
+                </div>
+
+                <span class="text-xs font-bold uppercase tracking-widest text-indigo-600">
+                    Encuesta de satisfacción
+                </span>
+
+                <h3 id="csatTitulo" class="text-xl font-extrabold text-slate-900 mt-2">
+                    ¡Tu opinión nos importa!
+                </h3>
+
+                <p class="text-sm text-slate-500 mt-2">
+                    Ayúdanos a mejorar la calidad de nuestro servicio.
+                </p>
+
+                <div class="inline-flex items-center gap-2 mt-4 px-3 py-1.5
+                        rounded-full bg-slate-100 text-xs text-slate-600">
+                    <i class="fa-solid fa-ticket"></i>
+                    Ticket
+                    <span id="csatTicketNumero" class="font-bold text-slate-800"></span>
+                </div>
+            </div>
+
+            <!-- Formulario existente -->
+            <form id="csatForm" th:action="@{/portal/mis-tickets/encuestas/responder}" method="post">
+
+                <input type="hidden" name="encuestaId" id="csatEncuestaId" value="">
+
+                <!-- Calificación -->
+                <div class="rounded-2xl bg-slate-50 border border-slate-100
+                        p-5 text-center mb-5">
+
+                    <p class="text-sm font-bold text-slate-800 mb-2">
+                        ¿Qué tan satisfecho estás con la atención recibida?
+                    </p>
+
+                    <p class="text-xs text-slate-500 mb-4">
+                        Selecciona de 1 a 5 estrellas
+                    </p>
+
+                    <div id="star-rating" class="flex justify-center gap-2 flex-row-reverse">
+
+                        <input type="radio" name="puntaje" id="star5" value="5" class="hidden peer/5" required>
+                        <label for="star5"
+                            class="cursor-pointer text-slate-300 peer-checked/5:text-amber-400 hover:text-amber-400 transition text-3xl">
+                            <i class="fa-solid fa-star"></i>
+                        </label>
+
+                        <input type="radio" name="puntaje" id="star4" value="4" class="hidden peer/4">
+                        <label for="star4"
+                            class="cursor-pointer text-slate-300 peer-checked/4:text-amber-400 peer-checked/5:text-amber-400 hover:text-amber-400 transition text-3xl">
+                            <i class="fa-solid fa-star"></i>
+                        </label>
+
+                        <input type="radio" name="puntaje" id="star3" value="3" class="hidden peer/3">
+                        <label for="star3"
+                            class="cursor-pointer text-slate-300 peer-checked/3:text-amber-400 peer-checked/4:text-amber-400 peer-checked/5:text-amber-400 hover:text-amber-400 transition text-3xl">
+                            <i class="fa-solid fa-star"></i>
+                        </label>
+
+                        <input type="radio" name="puntaje" id="star2" value="2" class="hidden peer/2">
+                        <label for="star2"
+                            class="cursor-pointer text-slate-300 peer-checked/2:text-amber-400 peer-checked/3:text-amber-400 peer-checked/4:text-amber-400 peer-checked/5:text-amber-400 hover:text-amber-400 transition text-3xl">
+                            <i class="fa-solid fa-star"></i>
+                        </label>
+
+                        <input type="radio" name="puntaje" id="star1" value="1" class="hidden peer/1">
+                        <label for="star1"
+                            class="cursor-pointer text-slate-300 peer-checked/1:text-amber-400 peer-checked/2:text-amber-400 peer-checked/3:text-amber-400 peer-checked/4:text-amber-400 peer-checked/5:text-amber-400 hover:text-amber-400 transition text-3xl">
+                            <i class="fa-solid fa-star"></i>
+                        </label>
+                    </div>
+
+                    <p id="csatRatingTexto" class="text-xs font-semibold text-slate-500 mt-3" aria-live="polite">
+                        Selecciona tu calificación
+                    </p>
+                </div>
+
+                <!-- Aspectos de la atención -->
+                <div class="mb-5">
+                    <p class="text-sm font-bold text-slate-800 mb-1">
+                        ¿Qué aspecto influyó en tu experiencia?
+                    </p>
+
+                    <p class="text-xs text-slate-500 mb-3">
+                        Opcional. Puedes seleccionar varios.
+                    </p>
+
+                    <div id="csatAspectos" class="flex flex-wrap gap-2">
+
+                        <button type="button" data-csat-aspecto="Tiempo de respuesta" aria-pressed="false" class="px-3 py-2 rounded-xl border border-slate-200
+                               text-xs font-semibold text-slate-600
+                               hover:border-indigo-400 transition">
+                            <i class="fa-regular fa-clock mr-1"></i>
+                            Tiempo de respuesta
+                        </button>
+
+                        <button type="button" data-csat-aspecto="Trato del agente" aria-pressed="false" class="px-3 py-2 rounded-xl border border-slate-200
+                               text-xs font-semibold text-slate-600
+                               hover:border-indigo-400 transition">
+                            <i class="fa-regular fa-user mr-1"></i>
+                            Trato del agente
+                        </button>
+
+                        <button type="button" data-csat-aspecto="Solución brindada" aria-pressed="false" class="px-3 py-2 rounded-xl border border-slate-200
+                               text-xs font-semibold text-slate-600
+                               hover:border-indigo-400 transition">
+                            <i class="fa-regular fa-circle-check mr-1"></i>
+                            Solución brindada
+                        </button>
+
+                        <button type="button" data-csat-aspecto="Comunicación" aria-pressed="false" class="px-3 py-2 rounded-xl border border-slate-200
+                               text-xs font-semibold text-slate-600
+                               hover:border-indigo-400 transition">
+                            <i class="fa-regular fa-comments mr-1"></i>
+                            Comunicación
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Comentario -->
+                <div class="mb-5">
+                    <label for="csatComentario" class="block text-sm font-bold text-slate-800 mb-2">
+                        Cuéntanos un poco más
+                    </label>
+
+                    <textarea id="csatComentario" name="comentario" rows="3" maxlength="1000"
+                        placeholder="¿Qué hicimos bien o qué podríamos mejorar?" class="w-full px-4 py-3 text-sm rounded-xl border
+                           border-slate-200 focus:outline-none
+                           focus:border-indigo-500 focus:ring-2
+                           focus:ring-indigo-100 transition resize-none"></textarea>
+
+                    <p class="text-xs text-slate-400 mt-1">
+                        Tu comentario es opcional.
+                    </p>
+                </div>
+
+                <!-- Enviar -->
+                <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600
+                       hover:bg-indigo-700 text-white font-bold text-sm
+                       shadow-md shadow-indigo-600/20 transition">
+                    <i class="fa-regular fa-paper-plane mr-2"></i>
+                    Enviar evaluación
+                </button>
+
+                <p class="text-center text-xs text-slate-400 mt-4">
+                    Gracias por ayudarnos a mejorar ServiClient.
+                </p>
+            </form>
+        </div>
+    </div>
+
+
+    <!-- SCRIPTS -->
+    <script th:inline="javascript">
+        const userBtn = document.getElementById('userDropdownBtn');
+        const userDropdown = document.getElementById('userDropdown');
+
+        // Modales
+        const miCuentaModal = document.getElementById('miCuentaModal');
+        const passModal = document.getElementById('passwordModal');
+
+        // Botones Mi Cuenta
+        const openMiCuentaBtn = document.getElementById('openMiCuentaModalBtn');
+        const closeMiCuentaBtn = document.getElementById('closeMiCuentaModalBtn');
+        const closeMiCuentaFooterBtn = document.getElementById('closeMiCuentaFooterBtn');
+        const switchToPassBtn = document.getElementById('switchToPasswordModalBtn');
+
+        // Botones Password
+        const openPassBtn = document.getElementById('openPasswordModalBtn');
+        const closePassBtn = document.getElementById('closePasswordModalBtn');
+        const cancelPassBtn = document.getElementById('cancelPasswordModalBtn');
+
+        // Funcionalidad Dropdown Notificaciones
+        const notiBtn = document.getElementById('notificationBtn');
+        const notiDropdown = document.getElementById('notificationDropdown');
+
+        // Funcionalidad Modal Encuesta CSAT
+        const encuestaModal = document.getElementById('encuestaCsatModal');
+        const closeEncuestaBtn = document.getElementById('closeEncuestaModalBtn');
+        const csatTicketNumero = document.getElementById('csatTicketNumero');
+        const csatEncuestaId = document.getElementById('csatEncuestaId');
+
+
+        // Calificación y aspectos de la encuesta CSAT
+        const csatForm = document.getElementById('csatForm');
+        const csatComentario = document.getElementById('csatComentario');
+        const csatRatingTexto = document.getElementById('csatRatingTexto');
+
+        const csatAspectos = Array.from(
+            document.querySelectorAll('[data-csat-aspecto]')
+        );
+
+        const csatCalificaciones = document.querySelectorAll(
+            '#star-rating input[name="puntaje"]'
+        );
+
+        const mensajesCalificacion = {
+            1: 'Muy insatisfecho',
+            2: 'Insatisfecho',
+            3: 'Regular',
+            4: 'Satisfecho',
+            5: 'Muy satisfecho'
+        };
+
+        // Mostrar el significado de la calificación elegida
+        csatCalificaciones.forEach(radio => {
+            radio.addEventListener('change', () => {
+                csatRatingTexto.textContent =
+                    mensajesCalificacion[radio.value];
+
+                csatRatingTexto.classList.remove('text-rose-600');
+                csatRatingTexto.classList.add('text-indigo-600');
+            });
+        });
+
+        // Seleccionar o deseleccionar aspectos de la atención
+        csatAspectos.forEach(boton => {
+            boton.addEventListener('click', () => {
+                const seleccionado =
+                    boton.getAttribute('aria-pressed') !== 'true';
+
+                boton.setAttribute(
+                    'aria-pressed',
+                    String(seleccionado)
+                );
+
+                boton.classList.toggle('bg-indigo-50', seleccionado);
+                boton.classList.toggle('border-indigo-500', seleccionado);
+                boton.classList.toggle('text-indigo-700', seleccionado);
+
+                boton.classList.toggle('border-slate-200', !seleccionado);
+                boton.classList.toggle('text-slate-600', !seleccionado);
+            });
+        });
+
+        // Guardar aspectos y comentario en el campo existente
+        // "comentario", sin modificar la base de datos.
+        let csatComentarioFinal = null;
+
+        if (csatForm && csatComentario) {
+            csatComentarioFinal = document.createElement('input');
+            csatComentarioFinal.type = 'hidden';
+            csatComentarioFinal.name = 'comentario';
+
+            csatForm.appendChild(csatComentarioFinal);
+
+            // El textarea conserva el texto visible del usuario.
+            // Solo el campo oculto se envía al controlador.
+            csatComentario.removeAttribute('name');
+
+            // Validación manual porque los radios están ocultos.
+            csatForm.noValidate = true;
+
+            csatForm.addEventListener('submit', (event) => {
+                const calificacion = csatForm.querySelector(
+                    'input[name="puntaje"]:checked'
+                );
+
+                if (!calificacion) {
+                    event.preventDefault();
+
+                    csatRatingTexto.textContent =
+                        'Debes seleccionar una calificación.';
+
+                    csatRatingTexto.classList.remove('text-indigo-600');
+                    csatRatingTexto.classList.add('text-rose-600');
+                    return;
+                }
+
+                const aspectosElegidos = csatAspectos
+                    .filter(boton =>
+                        boton.getAttribute('aria-pressed') === 'true'
+                    )
+                    .map(boton => boton.dataset.csatAspecto);
+
+                const comentarioLibre = csatComentario.value.trim();
+
+                const contenido = [];
+
+                if (aspectosElegidos.length > 0) {
+                    contenido.push(
+                        'Aspectos evaluados: ' +
+                        aspectosElegidos.join(', ')
+                    );
+                }
+
+                if (comentarioLibre) {
+                    contenido.push(
+                        'Comentario: ' + comentarioLibre
+                    );
+                }
+
+                csatComentarioFinal.value = contenido.join('\n\n');
+            });
+        }
+
+
+        // 1. Dropdown Perfil Inferior
+        if (userBtn && userDropdown) {
+            userBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                userDropdown.classList.toggle('hidden');
+            });
+            document.addEventListener('click', (e) => {
+                if (!userDropdown.contains(e.target) && !userBtn.contains(e.target)) {
+                    userDropdown.classList.add('hidden');
+                }
+            });
+        }
+
+        // 2. Dropdown Notificaciones
+        if (notiBtn && notiDropdown) {
+            notiBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                notiDropdown.classList.toggle('hidden');
+                if (userDropdown) userDropdown.classList.add('hidden'); // Cierra el otro si está abierto
+            });
+            document.addEventListener('click', (e) => {
+                if (!notiDropdown.contains(e.target) && !notiBtn.contains(e.target)) {
+                    notiDropdown.classList.add('hidden');
+                }
+            });
+        }
+
+        // 3. Controladores de Modales
+        function abrirMiCuenta() {
+            if (miCuentaModal) miCuentaModal.classList.remove('hidden');
+            if (userDropdown) userDropdown.classList.add('hidden');
+        }
+
+        function cerrarMiCuenta() {
+            if (miCuentaModal) miCuentaModal.classList.add('hidden');
+        }
+
+        function abrirPassword() {
+            if (passModal) passModal.classList.remove('hidden');
+            if (userDropdown) userDropdown.classList.add('hidden');
+            if (miCuentaModal) miCuentaModal.classList.add('hidden');
+        }
+
+        function cerrarPassword() {
+            if (passModal) passModal.classList.add('hidden');
+        }
+
+
+        function abrirModalEncuesta(idEncuesta, numeroTicket) {
+            if (notiDropdown) {
+                notiDropdown.classList.add('hidden');
+            }
+
+            // Limpiar respuestas de una encuesta anterior
+            if (csatForm) {
+                csatForm.reset();
+            }
+
+            if (csatComentarioFinal) {
+                csatComentarioFinal.value = '';
+            }
+
+            csatRatingTexto.textContent =
+                'Selecciona tu calificación';
+
+            csatRatingTexto.classList.remove(
+                'text-indigo-600',
+                'text-rose-600'
+            );
+
+            csatAspectos.forEach(boton => {
+                boton.setAttribute('aria-pressed', 'false');
+
+                boton.classList.remove(
+                    'bg-indigo-50',
+                    'border-indigo-500',
+                    'text-indigo-700'
+                );
+
+                boton.classList.add(
+                    'border-slate-200',
+                    'text-slate-600'
+                );
+            });
+
+            // Asociar la encuesta al ticket correspondiente
+            csatEncuestaId.value = idEncuesta;
+            csatTicketNumero.textContent = numeroTicket;
+
+            encuestaModal.classList.remove('hidden');
+        }
+
+
+
+        // Eventos Modal Encuesta CSAT
+        if (closeEncuestaBtn) {
+            closeEncuestaBtn.addEventListener('click', () => encuestaModal.classList.add('hidden'));
+        }
+        if (encuestaModal) {
+            encuestaModal.addEventListener('click', (e) => {
+                if (e.target === encuestaModal) encuestaModal.classList.add('hidden');
+            });
+        }
+
+        // Eventos Mi Cuenta
+        if (openMiCuentaBtn) openMiCuentaBtn.addEventListener('click', abrirMiCuenta);
+        if (closeMiCuentaBtn) closeMiCuentaBtn.addEventListener('click', cerrarMiCuenta);
+        if (closeMiCuentaFooterBtn) closeMiCuentaFooterBtn.addEventListener('click', cerrarMiCuenta);
+        if (switchToPassBtn) switchToPassBtn.addEventListener('click', abrirPassword);
+
+        // Eventos Cambiar Password
+        if (openPassBtn) openPassBtn.addEventListener('click', abrirPassword);
+        if (closePassBtn) closePassBtn.addEventListener('click', cerrarPassword);
+        if (cancelPassBtn) cancelPassBtn.addEventListener('click', cerrarPassword);
+
+        // Cerrar al hacer clic en el backdrop
+        if (miCuentaModal) {
+            miCuentaModal.addEventListener('click', (e) => {
+                if (e.target === miCuentaModal) cerrarMiCuenta();
+            });
+        }
+        if (passModal) {
+            passModal.addEventListener('click', (e) => {
+                if (e.target === passModal) cerrarPassword();
+            });
+        }
+
+        /*[# th:if="${abrirModalPassword}"]*/
+        abrirPassword();
+        /*[/]*/
+
+        // Abrir propuestas desde la campana.
+        document.querySelectorAll('[data-abrir-renovacion]')
+            .forEach(boton => {
+
+                boton.addEventListener('click', () => {
+
+                    const modal = document.getElementById(
+                        boton.dataset.modalId
+                    );
+
+                    if (modal) {
+                        modal.classList.remove('hidden');
+                        notiDropdown.classList.add('hidden');
+                    }
+                });
+            });
+
+        // Cerrar el modal sin responder la propuesta.
+        // No se modifica nada en la base de datos.
+        document.querySelectorAll('[data-cerrar-renovacion]')
+            .forEach(boton => {
+
+                boton.addEventListener('click', () => {
+
+                    boton.closest('[data-modal-renovacion]')
+                        .classList.add('hidden');
+                });
+            });
+
+        // Permitir cerrar pulsando fuera.
+        document.querySelectorAll('[data-modal-renovacion]')
+            .forEach(modal => {
+
+                modal.addEventListener('click', evento => {
+
+                    if (evento.target === modal) {
+                        modal.classList.add('hidden');
+                    }
+                });
+            });
+
+        // Permitir cerrar con Escape.
+        document.addEventListener('keydown', evento => {
+
+            if (evento.key === 'Escape') {
+
+                document.querySelectorAll('[data-modal-renovacion]')
+                    .forEach(modal => modal.classList.add('hidden'));
+            }
+        });
+
+    </script>
+</body>
+
+</html>

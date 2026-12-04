@@ -8,8 +8,8 @@ import com.serviclient.crm.entity.enums.EstadoRenovacion;
 import com.serviclient.crm.service.IRenovacionService;
 import com.serviclient.crm.service.IRenovacionService.MetricasRenovaciones;
 import com.serviclient.crm.service.IUsuarioService;
+import com.serviclient.crm.service.NegociacionRenovacionService;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -18,6 +18,7 @@ import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -57,6 +58,7 @@ public class RenovacionController {
 
   private final IRenovacionService renovacionService;
   private final IUsuarioService usuarioService;
+  private final NegociacionRenovacionService negociacionRenovacionService;
 
   /**
    * Muestra el panel de renovaciones con métricas, listado de renovaciones próximas a vencer y el
@@ -100,6 +102,8 @@ public class RenovacionController {
     model.addAttribute("nuevoSeguimiento", new TicketMensajeDto.RegistrarSeguimientoRenovacion());
     model.addAttribute("fechaHoy", LocalDate.now());
     model.addAttribute("activeMenu", "renovaciones");
+    model.addAttribute(
+        "puedeNegociar", userDetails.getRol() == com.serviclient.crm.entity.enums.Rol.ADMIN);
 
     return "renovaciones/index";
   }
@@ -127,12 +131,12 @@ public class RenovacionController {
   @PostMapping("/seguimiento")
   public String registrarSeguimiento(
       @AuthenticationPrincipal CustomUserDetails userDetails,
-      @Parameter(description = "Datos del seguimiento de renovación")
-          @Valid
-          @ModelAttribute("nuevoSeguimiento")
+      @Valid @ModelAttribute("nuevoSeguimiento")
           TicketMensajeDto.RegistrarSeguimientoRenovacion dto,
       BindingResult bindingResult,
+      @RequestParam(value = "origen", required = false) String origen,
       RedirectAttributes redirectAttributes) {
+
     Long empresaId = resolverEmpresaId(userDetails);
     Usuario autor = usuarioService.obtenerUsuarioAutenticado().orElse(null);
 
@@ -143,13 +147,76 @@ public class RenovacionController {
     }
 
     try {
-      renovacionService.registrarSeguimiento(dto, autor, empresaId);
+      var seguimiento = renovacionService.registrarSeguimiento(dto, autor, empresaId);
+
       redirectAttributes.addFlashAttribute(
           "successMessage", "Seguimiento de renovación guardado exitosamente.");
+
+      // Si proviene de Cliente 360°, regresar al cliente correspondiente
+      if ("cliente360".equals(origen)) {
+        Long clienteId = seguimiento.getRenovacion().getCliente().getId();
+
+        return "redirect:/clientes/" + clienteId + "?tab=renovacion";
+      }
+
     } catch (Exception ex) {
       log.error("Error al registrar seguimiento", ex);
+
       redirectAttributes.addFlashAttribute(
           "errorMessage", "Error al guardar seguimiento: " + ex.getMessage());
+    }
+
+    return "redirect:/renovaciones";
+  }
+
+  @PostMapping("/{id}/propuesta")
+  public String enviarPropuesta(
+      @PathVariable Long id,
+      @AuthenticationPrincipal CustomUserDetails userDetails,
+      @RequestParam("nuevaFecha") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate nuevaFecha,
+      @RequestParam(value = "mensaje", required = false) String mensaje,
+      RedirectAttributes flash) {
+
+    resolverEmpresaId(userDetails);
+
+    try {
+      Usuario administrador =
+          usuarioService
+              .obtenerUsuarioAutenticado()
+              .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado."));
+
+      negociacionRenovacionService.enviarPropuesta(id, administrador, nuevaFecha, mensaje);
+
+      flash.addFlashAttribute("successMessage", "Propuesta enviada al cliente.");
+
+    } catch (RuntimeException ex) {
+      flash.addFlashAttribute("errorMessage", ex.getMessage());
+    }
+
+    return "redirect:/renovaciones";
+  }
+
+  @PostMapping("/{id}/aceptar-contraoferta")
+  public String aceptarContraoferta(
+      @PathVariable Long id,
+      @AuthenticationPrincipal CustomUserDetails userDetails,
+      RedirectAttributes flash) {
+
+    resolverEmpresaId(userDetails);
+
+    try {
+      Usuario administrador =
+          usuarioService
+              .obtenerUsuarioAutenticado()
+              .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado."));
+
+      negociacionRenovacionService.aceptarContraoferta(id, administrador);
+
+      flash.addFlashAttribute("successMessage", "Contraoferta aceptada. Contrato renovado.");
+
+    } catch (RuntimeException ex) {
+      flash.addFlashAttribute("errorMessage", ex.getMessage());
     }
 
     return "redirect:/renovaciones";

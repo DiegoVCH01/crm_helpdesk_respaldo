@@ -21,7 +21,23 @@
         <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <lombok.version>1.18.30</lombok.version>
+        <dependency-check.version>11.1.1</dependency-check.version>
+        <sonar-maven-plugin.version>5.5.0.6356</sonar-maven-plugin.version>
+        <jacoco.version>0.8.14</jacoco.version>
+        <allure.version>2.35.3</allure.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>io.qameta.allure</groupId>
+                <artifactId>allure-bom</artifactId>
+                <version>${allure.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
 
@@ -54,6 +70,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
 
         <!-- Logging con Logback -->
@@ -138,10 +159,52 @@
             <artifactId>guava</artifactId>
             <version>33.0.0-jre</version>
         </dependency>
+
+        <!-- QR Code Generation (Google Authenticator 2FA) -->
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.3</version>
+        </dependency>
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>javase</artifactId>
+            <version>3.5.3</version>
+        </dependency>
+
+        <dependency>
+            <groupId>io.qameta.allure</groupId>
+            <artifactId>allure-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.sonarsource.scanner.maven</groupId>
+                <artifactId>sonar-maven-plugin</artifactId>
+                <version>${sonar-maven-plugin.version}</version>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
@@ -154,6 +217,52 @@
                     </excludes>
                 </configuration>
             </plugin>
+            <!-- ============================================================ -->
+            <!-- OWASP Dependency-Check                                       -->
+            <!-- Con API key:   mvnw verify -Dnvd.api.key=TU_CLAVE           -->
+            <!-- Sin API key:   mvnw verify (usa datafeed local, más lento)  -->
+            <!-- Reporte:       target/dependency-check-report.html           -->
+            <!-- ============================================================ -->
+            <plugin>
+                <groupId>org.owasp</groupId>
+                <artifactId>dependency-check-maven</artifactId>
+                <version>${dependency-check.version}</version>
+                <configuration>
+                    <!-- API key de NVD: pasar como -Dnvd.api.key=... o desde .env -->
+                    <!-- Si está vacía, el plugin usa el datafeed público (más lento) -->
+                    <nvdApiKey>${nvd.api.key}</nvdApiKey>
+                    <!-- Formato de reporte: HTML para lectura humana + JSON para CI -->
+                    <formats>
+                        <format>HTML</format>
+                        <format>JSON</format>
+                    </formats>
+                    <!-- Directorio de salida de reportes -->
+                    <outputDirectory>${project.build.directory}</outputDirectory>
+                    <!-- Fallar el build si alguna dependencia tiene CVSS >= 7.0 -->
+                    <failBuildOnCVSS>7</failBuildOnCVSS>
+                    <!-- No fallar si la NVD no responde o hay error de red -->
+                    <failOnError>false</failOnError>
+                    <!-- Cache de la NVD: directorio local para reutilizar entre ejecuciones -->
+                    <dataDirectory>${user.home}/.owasp/dependency-check-data</dataDirectory>
+                    <!-- Número de reintentos al llamar la NVD API -->
+                    <nvdMaxRetryCount>3</nvdMaxRetryCount>
+                    <!-- Espera entre peticiones NVD (ms): 6000 sin key, 1500 con key -->
+                    <nvdApiDelay>6000</nvdApiDelay>
+                    <!-- Suprimir falsos positivos conocidos si existe el archivo -->
+                    <suppressionFiles>
+                        <suppressionFile>${project.basedir}/dependency-check-suppressions.xml</suppressionFile>
+                    </suppressionFiles>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <phase>verify</phase>
+                    </execution>
+                </executions>
+            </plugin>
+
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
@@ -168,6 +277,11 @@
                         </path>
                     </annotationProcessorPaths>
                 </configuration>
+            </plugin>
+            <plugin>
+                <groupId>io.qameta.allure</groupId>
+                <artifactId>allure-maven</artifactId>
+                <version>2.12.0</version>
             </plugin>
         </plugins>
     </build>

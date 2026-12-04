@@ -3,13 +3,17 @@ package com.serviclient.crm.controller;
 import com.serviclient.crm.dto.RegistroEmpresaDto;
 import com.serviclient.crm.service.IEmpresaService;
 import com.serviclient.crm.config.security.CustomUserDetails;
+import com.serviclient.crm.service.IPasswordResetService;
 import com.serviclient.crm.service.IUsuarioService;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpSession;
+import org.springframework.web.bind.support.SessionStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
@@ -64,6 +68,10 @@ public class AuthController {
 
   private final IEmpresaService empresaService;
   private final IUsuarioService usuarioService;
+  private final IPasswordResetService passwordResetService;
+
+  @Value("${app.base-url:}")
+  private String appBaseUrl;
 
   /**
    * Inicializa el DTO de registro en la sesión si aún no existe. Spring lo reutiliza entre los 3
@@ -113,6 +121,7 @@ public class AuthController {
       @RequestParam(value = "error", required = false) String error,
       @RequestParam(value = "logout", required = false) String logout,
       @RequestParam(value = "registered", required = false) String registered,
+      @RequestParam(value = "reset", required = false) String reset,
       @AuthenticationPrincipal CustomUserDetails userDetails,
       Model model) {
     if (error != null) {
@@ -126,6 +135,11 @@ public class AuthController {
       model.addAttribute(
           "successMessage",
           "¡Empresa y administrador registrados exitosamente! Inicie sesión a continuación.");
+    }
+    if (reset != null) {
+      model.addAttribute(
+          "successMessage",
+          "Tu contraseña ha sido restablecida. Ya puedes iniciar sesión.");
     }
 
     if (userDetails != null) {
@@ -328,7 +342,7 @@ public class AuthController {
    * @param form DTO completo con datos de los 3 pasos
    * @param bindingResult resultado de validaciones
    * @param model modelo Thymeleaf
-   * @param session sesión HTTP para limpiar el atributo de registro
+   * @param sessionStatus estado del formulario almacenado por Spring MVC
    * @param redirectAttributes atributos flash para pasar mensajes tras la redirección
    * @return redirección a {@code /login} si el registro es exitoso, o de vuelta al paso 3
    * @throws IllegalArgumentException si el email ya está registrado en el sistema
@@ -353,11 +367,11 @@ public class AuthController {
       @ModelAttribute("registroForm") RegistroEmpresaDto form,
       BindingResult bindingResult,
       Model model,
-      HttpSession session,
+      SessionStatus sessionStatus,
       RedirectAttributes redirectAttributes) {
     try {
       empresaService.registrarEmpresaCompleta(form);
-      session.removeAttribute("registroForm");
+      sessionStatus.setComplete();
       redirectAttributes.addFlashAttribute(
           "successMessage",
           "¡Empresa registrada con éxito! Ya puedes iniciar sesión con tu cuenta de"
@@ -376,6 +390,103 @@ public class AuthController {
           "errorMessage", "Ocurrió un error inesperado durante el registro: " + ex.getMessage());
       model.addAttribute("pasoActual", 3);
       return "auth/registro-paso3";
+    }
+  }
+
+  // ── Recuperación de Contraseña ────────────────────────────────────────────
+
+  /**
+   * Muestra el formulario para solicitar la recuperación de contraseña por correo.
+   *
+   * @param sent  presente tras enviar la solicitud de recuperación
+   * @param model modelo Thymeleaf
+   * @return vista {@code auth/olvide-password}
+   */
+  @Operation(
+      summary = "Solicitar recuperación de contraseña",
+      description = "Muestra el formulario para ingresar el correo electrónico asociado.")
+  @GetMapping("/olvide-password")
+  public String olvidePasswordPage(
+      @RequestParam(value = "sent", required = false) String sent, Model model) {
+    if (sent != null) {
+      model.addAttribute("sent", true);
+    }
+    return "auth/olvide-password";
+  }
+
+  /**
+   * Genera el token de recuperación de contraseña y envía el enlace al correo
+   * usando {@code app.base-url} si está configurado o el origen del request.
+   *
+   * @param email   correo electrónico del usuario
+   * @param request solicitud HTTP entrante
+   * @return redirección a {@code /olvide-password?sent=true}
+   */
+  @Operation(
+      summary = "Enviar enlace de recuperación",
+      description = "Genera el token de recuperación y envía el enlace al correo si existe.")
+  @PostMapping("/olvide-password")
+  public String procesarOlvidePassword(
+      @RequestParam("email") String email, HttpServletRequest request) {
+    String baseUrl =
+        (appBaseUrl != null && !appBaseUrl.isBlank())
+            ? appBaseUrl.trim().replaceAll("/+$", "")
+            : ServletUriComponentsBuilder.fromRequestUri(request)
+                .replacePath(request.getContextPath())
+                .replaceQuery(null)
+                .build()
+                .toUriString();
+    passwordResetService.solicitarRecuperacion(email, baseUrl);
+    return "redirect:/olvide-password?sent=true";
+  }
+
+  /**
+   * Valida el token recibido por correo y muestra el formulario para establecer
+   * una nueva contraseña.
+   *
+   * @param token token de recuperación recibido en la URL
+   * @param model modelo Thymeleaf
+   * @return vista {@code auth/restablecer-password}
+   */
+  @Operation(
+      summary = "Formulario de nueva contraseña",
+      description = "Valida el token recibido por correo y muestra el formulario de restablecimiento.")
+  @GetMapping("/restablecer-password")
+  public String restablecerPasswordPage(
+      @RequestParam(value = "token", required = false) String token, Model model) {
+    boolean valido = passwordResetService.validarToken(token);
+    model.addAttribute("token", token);
+    model.addAttribute("tokenValido", valido);
+    return "auth/restablecer-password";
+  }
+
+  /**
+   * Procesa el restablecimiento de contraseña validando el token de un solo uso
+   * y actualizando la clave del usuario.
+   *
+   * @param token             token de recuperación
+   * @param nuevaPassword     nueva contraseña
+   * @param confirmarPassword confirmación de la nueva contraseña
+   * @param model             modelo Thymeleaf para errores
+   * @return redirección a {@code /login?reset=true} o vista de restablecimiento
+   */
+  @Operation(
+      summary = "Procesar restablecimiento de contraseña",
+      description = "Actualiza la contraseña del usuario si el token es válido y no expiró.")
+  @PostMapping("/restablecer-password")
+  public String procesarRestablecerPassword(
+      @RequestParam("token") String token,
+      @RequestParam("nuevaPassword") String nuevaPassword,
+      @RequestParam("confirmarPassword") String confirmarPassword,
+      Model model) {
+    try {
+      passwordResetService.restablecerPassword(token, nuevaPassword, confirmarPassword);
+      return "redirect:/login?reset=true";
+    } catch (IllegalArgumentException ex) {
+      model.addAttribute("errorMessage", ex.getMessage());
+      model.addAttribute("token", token);
+      model.addAttribute("tokenValido", passwordResetService.validarToken(token));
+      return "auth/restablecer-password";
     }
   }
 }

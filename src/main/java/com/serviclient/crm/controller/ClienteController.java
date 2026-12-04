@@ -2,13 +2,18 @@ package com.serviclient.crm.controller;
 
 import com.serviclient.crm.config.security.CustomUserDetails;
 import com.serviclient.crm.dto.ClienteDto;
+import com.serviclient.crm.dto.ContactoForm;
 import com.serviclient.crm.entity.Cliente;
 import com.serviclient.crm.entity.Contacto;
-import com.serviclient.crm.entity.EncuestaSatisfaccion;
+import com.serviclient.crm.entity.EncuestaCsat;
 import com.serviclient.crm.entity.Renovacion;
+import com.serviclient.crm.entity.Ticket;
+import com.serviclient.crm.entity.TicketHistorial;
 import com.serviclient.crm.entity.Usuario;
 import com.serviclient.crm.entity.enums.EstadoCliente;
+import com.serviclient.crm.entity.enums.EstadoRenovacion;
 import com.serviclient.crm.entity.enums.Rol;
+import com.serviclient.crm.repository.TicketHistorialRepository;
 import com.serviclient.crm.service.CuentaPortalService.CredencialesTemporales;
 import com.serviclient.crm.service.HealthScoreService.FactorSalud;
 import com.serviclient.crm.service.IClienteService;
@@ -18,9 +23,12 @@ import com.serviclient.crm.service.IClienteService.ResultadoContacto;
 import com.serviclient.crm.service.IClienteService.ResultadoCreacionCliente;
 import com.serviclient.crm.service.IHealthScoreService;
 import com.serviclient.crm.service.IUsuarioService;
+import com.serviclient.crm.service.ServicioService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -72,28 +80,21 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Slf4j
 @Tag(
     name = "Clientes",
-    description = "Gestión de clientes B2B: listado paginado, vista 360°, contactos, Health Score y exportación Excel")
+    description =
+        "Gestión de clientes B2B: listado paginado, vista 360°, contactos, Health Score y"
+            + " exportación Excel")
 public class ClienteController {
 
   private final IClienteService clienteService;
   private final IHealthScoreService healthScoreService;
   private final IUsuarioService usuarioService;
+  private final TicketHistorialRepository ticketHistorialRepository;
+  private final ServicioService servicioService;
 
   // ─────────────────────────────────────────────────────────────────────────
-  //  LISTADO
+  // LISTADO
   // ─────────────────────────────────────────────────────────────────────────
 
-  /**
-   * Muestra la bandeja principal de clientes con paginación, filtros por nombre/RUC y estado, y resumen de métricas.
-   *
-   * @param userDetails detalles del usuario autenticado
-   * @param busqueda término opcional de búsqueda por nombre comercial o RUC
-   * @param estado filtro opcional por estado del cliente
-   * @param page índice de página (base 0)
-   * @param size tamaño de página
-   * @param model modelo para transferir datos a la vista Thymeleaf
-   * @return vista "clientes/index"
-   */
   @Operation(
       summary = "Listar clientes",
       description =
@@ -124,14 +125,6 @@ public class ClienteController {
     return "clientes/index";
   }
 
-  /**
-   * Genera y transmite el archivo Excel (.xlsx) con el padrón de clientes filtrado.
-   *
-   * @param userDetails detalles del usuario autenticado
-   * @param busqueda término opcional de filtro
-   * @param estado estado opcional de filtro
-   * @return respuesta HTTP con el archivo binario adjunto para descarga
-   */
   @Operation(
       summary = "Exportar clientes a Excel",
       description =
@@ -145,10 +138,8 @@ public class ClienteController {
     Long empresaId = resolverEmpresaId(userDetails);
 
     try {
-      // Obtiene los bytes del archivo Excel desde el servicio
       byte[] excelContent = clienteService.exportarClientesExcel(empresaId, busqueda, estado);
 
-      // Prepara las cabeceras HTTP para forzar la descarga del archivo
       HttpHeaders headers = new HttpHeaders();
       headers.setContentType(
           MediaType.parseMediaType(
@@ -164,21 +155,15 @@ public class ClienteController {
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  //  CREAR
+  // CREAR
   // ─────────────────────────────────────────────────────────────────────────
 
-  /**
-   * Carga el formulario en blanco para el registro de un nuevo cliente corporativo.
-   *
-   * @param userDetails detalles del usuario autenticado
-   * @param model modelo de datos para la vista
-   * @return vista "clientes/form"
-   */
   @Operation(summary = "Formulario de nuevo cliente")
   @GetMapping("/nuevo")
   public String formularioNuevoCliente(
       @AuthenticationPrincipal CustomUserDetails userDetails, Model model) {
     Long empresaId = resolverEmpresaId(userDetails);
+    model.addAttribute("serviciosDisponibles", servicioService.listarActivos(empresaId));
     List<Usuario> usuarios = usuarioService.obtenerTodosPorEmpresa(empresaId);
 
     model.addAttribute("clienteDto", new ClienteDto());
@@ -188,16 +173,6 @@ public class ClienteController {
     return "clientes/form";
   }
 
-  /**
-   * Procesa la creación de un nuevo cliente y de su contacto principal opcional, aprovisionando credenciales si aplica.
-   *
-   * @param userDetails detalles del usuario autenticado
-   * @param dto formulario con datos del cliente y contacto principal
-   * @param bindingResult resultado de la validación del formulario
-   * @param model modelo de datos
-   * @param redirectAttributes atributos flash para mensajes y credenciales generadas
-   * @return redirección a la vista 360° del nuevo cliente o retorno al formulario en caso de error
-   */
   @Operation(summary = "Crear nuevo cliente")
   @PostMapping
   public String guardarCliente(
@@ -207,6 +182,7 @@ public class ClienteController {
       Model model,
       RedirectAttributes redirectAttributes) {
     Long empresaId = resolverEmpresaId(userDetails);
+    model.addAttribute("serviciosDisponibles", servicioService.listarActivos(empresaId));
 
     if (bindingResult.hasErrors()) {
       model.addAttribute("usuarios", usuarioService.obtenerTodosPorEmpresa(empresaId));
@@ -216,8 +192,7 @@ public class ClienteController {
     }
 
     try {
-      ResultadoCreacionCliente resultado =
-          clienteService.crearCliente(empresaId, dto);
+      ResultadoCreacionCliente resultado = clienteService.crearCliente(empresaId, dto);
       Cliente guardado = resultado.cliente();
       redirectAttributes.addFlashAttribute(
           "successMessage",
@@ -233,21 +208,16 @@ public class ClienteController {
       log.warn("No se pudo registrar el cliente: {}", ex.getMessage());
 
       model.addAttribute("errorMessage", ex.getMessage());
-
       model.addAttribute("usuarios", usuarioService.obtenerTodosPorEmpresa(empresaId));
-
       model.addAttribute("modoEdicion", false);
       model.addAttribute("activeMenu", "clientes");
 
       return "clientes/form";
-
     } catch (Exception ex) {
       log.error("Error inesperado al crear cliente", ex);
 
       model.addAttribute("errorMessage", "Ocurrió un error inesperado al registrar el cliente.");
-
       model.addAttribute("usuarios", usuarioService.obtenerTodosPorEmpresa(empresaId));
-
       model.addAttribute("modoEdicion", false);
       model.addAttribute("activeMenu", "clientes");
 
@@ -256,17 +226,9 @@ public class ClienteController {
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  //  EDITAR
+  // EDITAR
   // ─────────────────────────────────────────────────────────────────────────
 
-  /**
-   * Carga los datos existentes de un cliente en el formulario para su edición.
-   *
-   * @param userDetails detalles del usuario autenticado
-   * @param id identificador del cliente
-   * @param model modelo de vista
-   * @return vista "clientes/form" en modo edición
-   */
   @Operation(
       summary = "Formulario de edición de cliente",
       description =
@@ -278,6 +240,7 @@ public class ClienteController {
       @PathVariable("id") Long id,
       Model model) {
     Long empresaId = resolverEmpresaId(userDetails);
+    cargarServiciosEdicion(empresaId, id, model);
     Cliente cliente = clienteService.obtenerPorIdYEmpresa(id, empresaId);
     ClienteDto dto = clienteService.toDto(cliente);
     List<Usuario> usuarios = usuarioService.obtenerTodosPorEmpresa(empresaId);
@@ -290,17 +253,6 @@ public class ClienteController {
     return "clientes/form";
   }
 
-  /**
-   * Procesa la actualización de datos de un cliente existente.
-   *
-   * @param userDetails detalles del usuario autenticado
-   * @param id identificador del cliente
-   * @param dto formulario con datos actualizados
-   * @param bindingResult resultado de validación
-   * @param model modelo de vista
-   * @param redirectAttributes atributos flash para notificación
-   * @return redirección a la vista 360° del cliente o vista de formulario si hay errores
-   */
   @Operation(
       summary = "Actualizar cliente existente",
       description = "Valida y persiste los cambios realizados sobre un cliente existente.")
@@ -313,6 +265,7 @@ public class ClienteController {
       Model model,
       RedirectAttributes redirectAttributes) {
     Long empresaId = resolverEmpresaId(userDetails);
+    cargarServiciosEdicion(empresaId, id, model);
 
     if (bindingResult.hasErrors()) {
       model.addAttribute("usuarios", usuarioService.obtenerTodosPorEmpresa(empresaId));
@@ -340,17 +293,9 @@ public class ClienteController {
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  //  ELIMINAR
+  // ELIMINAR
   // ─────────────────────────────────────────────────────────────────────────
 
-  /**
-   * Elimina un cliente y sus registros dependientes previa validación de pertenencia a la empresa.
-   *
-   * @param userDetails detalles del usuario autenticado
-   * @param id identificador del cliente
-   * @param redirectAttributes atributos flash para mensajes de éxito o error
-   * @return redirección al listado general de clientes
-   */
   @Operation(
       summary = "Eliminar cliente",
       description = "Elimina permanentemente el cliente y todos sus datos asociados.")
@@ -377,19 +322,9 @@ public class ClienteController {
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  //  VISTA 360°
+  // VISTA 360°
   // ─────────────────────────────────────────────────────────────────────────
 
-  /**
-   * Carga la vista integral 360° del cliente con sus KPIs, factores de salud, contratos, tickets y contactos.
-   *
-   * @param userDetails detalles del usuario autenticado
-   * @param id identificador del cliente
-   * @param tab pestaña activa a visualizar ("resumen", "contactos", "tickets", "actividad", "renovacion", "csat")
-   * @param model modelo de vista
-   * @return vista "clientes/cliente360"
-   * @throws org.springframework.security.access.AccessDeniedException si el usuario no tiene rol permitido para el tab
-   */
   @Operation(
       summary = "Vista 360° del cliente",
       description =
@@ -406,10 +341,38 @@ public class ClienteController {
     validarAccesoTabCliente360(userDetails, tab);
     Cliente cliente = clienteService.obtenerPorIdYEmpresa(id, empresaId);
     KpisCliente360 kpis = clienteService.obtenerKpisCliente360(cliente);
-    List<FactorSalud> factores =
-        healthScoreService.obtenerFactoresRiesgo(cliente);
-    List<EncuestaSatisfaccion> encuestas = clienteService.obtenerEncuestasPorCliente(id);
+    List<FactorSalud> factores = healthScoreService.obtenerFactoresRiesgo(cliente);
+
+    // Encuestas vía capa de servicio (valida tenant — fix de seguridad)
+    List<EncuestaCsat> encuestas = clienteService.obtenerEncuestasPorCliente(id);
+
+    // Actividades recientes: los tickets provienen del Cliente ya validado por
+    // obtenerPorIdYEmpresa
+    List<TicketHistorial> actividadesRecientes = new ArrayList<>();
+    if (cliente.getTickets() != null && !cliente.getTickets().isEmpty()) {
+      for (Ticket t : cliente.getTickets()) {
+        actividadesRecientes.addAll(
+            ticketHistorialRepository.findByTicketIdOrderByCreatedAtDesc(t.getId()));
+      }
+      actividadesRecientes.sort((h1, h2) -> h2.getCreatedAt().compareTo(h1.getCreatedAt()));
+      if (actividadesRecientes.size() > 15) {
+        actividadesRecientes = actividadesRecientes.subList(0, 15);
+      }
+    }
+
     List<Renovacion> renovaciones = clienteService.obtenerRenovacionesPorCliente(id);
+
+    Long renovacionActivaId =
+        renovaciones.stream()
+            .filter(r ->
+                r.getEstado() == EstadoRenovacion.PENDIENTE
+                    || r.getEstado() == EstadoRenovacion.EN_NEGOCIACION)
+            .map(Renovacion::getId)
+            .findFirst()
+            .orElse(null);
+
+    model.addAttribute("renovacionActivaId", renovacionActivaId);
+
     List<Contacto> contactosActivos = clienteService.obtenerContactosActivos(id);
     List<Contacto> contactosInactivos = clienteService.obtenerContactosInactivos(id);
 
@@ -417,41 +380,45 @@ public class ClienteController {
     model.addAttribute("kpis", kpis);
     model.addAttribute("factores", factores);
     model.addAttribute("encuestas", encuestas);
+    model.addAttribute("actividades", actividadesRecientes);
     model.addAttribute("renovaciones", renovaciones);
     model.addAttribute("activeTab", tab);
     model.addAttribute("activeMenu", "clientes");
     model.addAttribute("contactosActivos", contactosActivos);
     model.addAttribute("contactosInactivos", contactosInactivos);
 
+    // Datos necesarios para el modal de seguimiento de renovaciones
+    model.addAttribute("agentes", usuarioService.obtenerAgentesYAdminsPorEmpresa(empresaId));
+    model.addAttribute("estadosRenovacion", EstadoRenovacion.values());
+    model.addAttribute("fechaHoy", LocalDate.now());
+
     return "clientes/cliente360";
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  //  CONTACTOS
+  // CONTACTOS
   // ─────────────────────────────────────────────────────────────────────────
 
-  /**
-   * Agrega un nuevo contacto corporativo al cliente y genera credenciales de acceso al portal si es principal.
-   *
-   * @param userDetails detalles del usuario autenticado
-   * @param clienteId identificador del cliente
-   * @param contacto entidad contacto a registrar
-   * @param redirectAttributes atributos flash para mensajes y credenciales
-   * @return redirección a la pestaña de contactos de la ficha 360°
-   */
   @Operation(summary = "Agregar contacto al cliente")
   @PostMapping("/{clienteId}/contactos")
   public String agregarContacto(
       @AuthenticationPrincipal CustomUserDetails userDetails,
       @PathVariable Long clienteId,
-      @ModelAttribute Contacto contacto,
+      @Valid @ModelAttribute("contactoForm") ContactoForm formulario,
+      BindingResult bindingResult,
       RedirectAttributes redirectAttributes) {
     Long empresaId = resolverEmpresaId(userDetails);
 
+    if (bindingResult.hasErrors()) {
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", "Revisa los datos del contacto: nombre, correo y longitudes permitidas.");
+      return "redirect:/clientes/" + clienteId + "?tab=contactos";
+    }
+
     try {
       clienteService.obtenerPorIdYEmpresa(clienteId, empresaId);
-      ResultadoContacto resultado =
-          clienteService.agregarContacto(clienteId, contacto);
+      Contacto contacto = formulario.toContacto();
+      ResultadoContacto resultado = clienteService.agregarContacto(clienteId, contacto);
       if (resultado.credencialesPortal() != null) {
         redirectAttributes.addFlashAttribute("portalEmail", resultado.credencialesPortal().email());
         redirectAttributes.addFlashAttribute(
@@ -465,33 +432,29 @@ public class ClienteController {
     return "redirect:/clientes/" + clienteId + "?tab=contactos";
   }
 
-  /**
-   * Modifica los datos personales y de comunicación de un contacto existente.
-   *
-   * @param userDetails detalles del usuario autenticado
-   * @param clienteId identificador del cliente
-   * @param contactoId identificador del contacto
-   * @param contacto nuevos datos del contacto
-   * @param redirectAttributes atributos flash para mensajes
-   * @return redirección a la pestaña de contactos de la ficha 360°
-   */
   @PostMapping("/{clienteId}/contactos/{contactoId}/editar")
   public String editarContacto(
       @AuthenticationPrincipal CustomUserDetails userDetails,
       @PathVariable Long clienteId,
       @PathVariable Long contactoId,
-      @ModelAttribute Contacto contacto,
+      @Valid @ModelAttribute("contactoForm") ContactoForm formulario,
+      BindingResult bindingResult,
       RedirectAttributes redirectAttributes) {
 
     Long empresaId = resolverEmpresaId(userDetails);
 
+    if (bindingResult.hasErrors()) {
+      redirectAttributes.addFlashAttribute(
+          "errorMessage", "Revisa los datos del contacto: nombre, correo y longitudes permitidas.");
+      return "redirect:/clientes/" + clienteId + "?tab=contactos";
+    }
+
     try {
       clienteService.obtenerPorIdYEmpresa(clienteId, empresaId);
+      Contacto contacto = formulario.toContacto();
       clienteService.actualizarContacto(clienteId, contactoId, contacto);
       redirectAttributes.addFlashAttribute("successMessage", "Contacto actualizado correctamente.");
-
     } catch (Exception ex) {
-
       redirectAttributes.addFlashAttribute(
           "errorMessage", "No se pudo actualizar el contacto: " + ex.getMessage());
     }
@@ -499,15 +462,6 @@ public class ClienteController {
     return "redirect:/clientes/" + clienteId + "?tab=contactos";
   }
 
-  /**
-   * Establece un contacto como principal de la cuenta cliente y aprovisiona sus credenciales de portal.
-   *
-   * @param userDetails detalles del usuario autenticado
-   * @param clienteId identificador del cliente
-   * @param contactoId identificador del contacto
-   * @param redirectAttributes atributos flash para mensajes y credenciales
-   * @return redirección a la pestaña de contactos
-   */
   @PostMapping("/{clienteId}/contactos/{contactoId}/principal")
   public String establecerPrincipal(
       @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -529,7 +483,6 @@ public class ClienteController {
       }
       redirectAttributes.addFlashAttribute(
           "successMessage", "Contacto principal actualizado correctamente.");
-
     } catch (Exception ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -537,15 +490,6 @@ public class ClienteController {
     return "redirect:/clientes/" + clienteId + "?tab=contactos";
   }
 
-  /**
-   * Desactiva un contacto secundario y suspende su cuenta de portal si existía.
-   *
-   * @param userDetails detalles del usuario autenticado
-   * @param clienteId identificador del cliente
-   * @param contactoId identificador del contacto
-   * @param redirectAttributes atributos flash para mensajes
-   * @return redirección a la pestaña de contactos
-   */
   @PostMapping("/{clienteId}/contactos/{contactoId}/desactivar")
   public String desactivarContacto(
       @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -559,7 +503,6 @@ public class ClienteController {
       clienteService.obtenerPorIdYEmpresa(clienteId, empresaId);
       clienteService.desactivarContacto(clienteId, contactoId);
       redirectAttributes.addFlashAttribute("successMessage", "Contacto desactivado correctamente.");
-
     } catch (Exception ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -567,15 +510,6 @@ public class ClienteController {
     return "redirect:/clientes/" + clienteId + "?tab=contactos";
   }
 
-  /**
-   * Reactiva un contacto previamente desactivado y restaura sus credenciales de acceso al portal.
-   *
-   * @param userDetails detalles del usuario autenticado
-   * @param clienteId identificador del cliente
-   * @param contactoId identificador del contacto
-   * @param redirectAttributes atributos flash para mensajes y credenciales
-   * @return redirección a la pestaña de contactos
-   */
   @PostMapping("/{clienteId}/contactos/{contactoId}/reactivar")
   public String reactivarContacto(
       @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -587,8 +521,7 @@ public class ClienteController {
 
     try {
       clienteService.obtenerPorIdYEmpresa(clienteId, empresaId);
-      CredencialesTemporales credenciales =
-          clienteService.reactivarContacto(clienteId, contactoId);
+      CredencialesTemporales credenciales = clienteService.reactivarContacto(clienteId, contactoId);
 
       if (credenciales != null) {
         redirectAttributes.addFlashAttribute("portalEmail", credenciales.email());
@@ -596,7 +529,6 @@ public class ClienteController {
             "portalPasswordTemporal", credenciales.passwordTemporal());
       }
       redirectAttributes.addFlashAttribute("successMessage", "Contacto reactivado correctamente.");
-
     } catch (Exception ex) {
       redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
     }
@@ -604,15 +536,6 @@ public class ClienteController {
     return "redirect:/clientes/" + clienteId + "?tab=contactos";
   }
 
-  /**
-   * Genera y asigna una nueva contraseña temporal para el acceso de un contacto al portal de clientes.
-   *
-   * @param userDetails detalles del usuario autenticado
-   * @param clienteId identificador del cliente
-   * @param contactoId identificador del contacto
-   * @param redirectAttributes atributos flash para comunicar la clave provisional generada
-   * @return redirección a la pestaña de contactos
-   */
   @PostMapping("/{clienteId}/contactos/{contactoId}/portal/restablecer")
   public String restablecerCredencialesPortal(
       @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -633,7 +556,6 @@ public class ClienteController {
       redirectAttributes.addFlashAttribute(
           "portalPasswordTemporal", credenciales.passwordTemporal());
     } catch (Exception ex) {
-
       redirectAttributes.addFlashAttribute(
           "errorMessage", "No se pudo restablecer el acceso: " + ex.getMessage());
     }
@@ -641,13 +563,10 @@ public class ClienteController {
     return "redirect:/clientes/" + clienteId + "?tab=contactos";
   }
 
-  /**
-   * Valida si el rol del usuario conectado tiene privilegios para visualizar la pestaña solicitada en la vista 360°.
-   *
-   * @param userDetails detalles del usuario autenticado
-   * @param tab identificador de la pestaña
-   * @throws AccessDeniedException si el rol no tiene acceso a dicha pestaña
-   */
+  // ─────────────────────────────────────────────────────────────────────────
+  // HELPERS
+  // ─────────────────────────────────────────────────────────────────────────
+
   private void validarAccesoTabCliente360(CustomUserDetails userDetails, String tab) {
 
     Rol rol = userDetails.getRol();
@@ -666,17 +585,6 @@ public class ClienteController {
     }
   }
 
-  // ─────────────────────────────────────────────────────────────────────────
-  //  HELPERS
-  // ─────────────────────────────────────────────────────────────────────────
-
-  /**
-   * Extrae y valida el identificador de la empresa tenant asociada a la sesión del usuario.
-   *
-   * @param userDetails detalles del usuario autenticado
-   * @return identificador de la empresa
-   * @throws ResponseStatusException con estado HTTP 403 si no se identifica la empresa
-   */
   private Long resolverEmpresaId(CustomUserDetails userDetails) {
 
     if (userDetails == null || userDetails.getEmpresaId() == null) {
@@ -685,5 +593,20 @@ public class ClienteController {
     }
 
     return userDetails.getEmpresaId();
+  }
+
+  private void cargarServiciosEdicion(Long empresaId, Long clienteId, Model model) {
+
+    Cliente cliente = clienteService.obtenerPorIdYEmpresa(clienteId, empresaId);
+
+    Long servicioActualId = clienteService.toDto(cliente).getServicioId();
+
+    model.addAttribute("contratoExistente", servicioActualId != null);
+
+    model.addAttribute(
+        "serviciosDisponibles",
+        servicioService.listar(empresaId).stream()
+            .filter(s -> "ACTIVO".equals(s.getEstado()) || s.getId().equals(servicioActualId))
+            .toList());
   }
 }

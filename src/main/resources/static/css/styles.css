@@ -119,9 +119,28 @@ body {
 .sidebar-nav {
     padding: 16px 12px;
     flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    overflow-y: auto;
+}
+
+.nav-section {
     display: flex;
     flex-direction: column;
     gap: 4px;
+}
+
+.nav-section-title {
+    padding: 0 16px;
+    margin-bottom: 6px;
+    color: #7c8ba1;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    user-select: none;
 }
 
 .nav-link {
@@ -253,6 +272,57 @@ body {
 
 .user-profile-menu:hover {
     background-color: var(--color-border-light);
+}
+
+.user-profile-details summary::-webkit-details-marker {
+    display: none;
+}
+
+.user-profile-dropdown {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 230px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+    z-index: 1000;
+    padding: 6px;
+}
+
+.user-profile-dropdown-header {
+    padding: 10px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    margin-bottom: 4px;
+}
+
+.user-profile-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: #334155;
+    text-decoration: none;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 0.15s, color 0.15s;
+}
+
+.user-profile-dropdown-item:hover {
+    background-color: #f8fafc;
+    color: var(--color-primary);
+}
+
+.user-profile-dropdown-item--danger:hover {
+    background-color: #fef2f2;
+    color: #b91c1c;
 }
 
 .avatar-circle {
@@ -751,6 +821,52 @@ body {
 
 .auth-body {
     padding: 32px 36px 36px 36px;
+}
+
+.auth-card--compact {
+    max-width: 480px;
+}
+
+@media (max-height: 840px) {
+    .auth-wrapper {
+        padding: 16px;
+    }
+
+    .auth-header {
+        padding: 22px 32px 12px 32px;
+    }
+
+    .auth-logo {
+        width: 72px;
+        height: 72px;
+        margin: 0 auto 10px auto;
+    }
+
+    .auth-logo img {
+        width: 72px;
+        height: 72px;
+    }
+
+    .auth-title {
+        font-size: 22px;
+    }
+
+    .auth-tabs {
+        margin-top: 12px;
+    }
+
+    .auth-tab {
+        padding: 10px;
+        font-size: 14px;
+    }
+
+    .auth-body {
+        padding: 20px 32px 24px 32px;
+    }
+
+    .auth-body .form-group {
+        margin-bottom: 14px;
+    }
 }
 
 /* Wizard Steps Indicator */
@@ -1831,4 +1947,133 @@ body {
         padding-right: 0;
         margin-bottom: 12px;
     }
+}
+
+/* Campana de notificaciones */
+.notificaciones-panel > summary {
+    color: var(--color-text-muted);
+    border-radius: 10px;
+    transition:
+        background-color 0.2s ease,
+        color 0.2s ease;
+}
+
+/* Hover y estado abierto */
+.notificaciones-panel > summary:hover,
+.notificaciones-panel[open] > summary {
+    color: #4f46e5;
+    background-color: #eef2ff;
+}
+
+/* Accesibilidad con teclado */
+.notificaciones-panel > summary:focus-visible {
+    outline: 2px solid #4f46e5;
+    outline-offset: 2px;
+}
+
+.notificaciones-panel > summary::-webkit-details-marker {
+    display: none;
+}
+
+/* =====================================
+   NOTIFICACIONES DEL ENCABEZADO
+   ===================================== */
+
+.notificacion-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid #f1f5f9;
+    transition: background-color 0.2s ease;
+}
+
+.notificacion-item:hover {
+    background-color: #f8fafc;
+}
+
+.notificacion-item:last-child {
+    border-bottom: none;
+}
+
+/* Icono reutilizable */
+.notificacion-icono {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background-color: #eff6ff;
+    color: #2563eb;
+}
+
+/* Riesgos y alertas críticas */
+.notificacion-icono:is(.CLIENTE_EN_RIESGO, .SLA_INCUMPLIDO) {
+    background-color: #fef2f2;
+    color: #dc2626;
+}
+
+/* Vencimientos y satisfacción baja */
+.notificacion-icono:is(.RENOVACION_PROXIMA, .SLA_PROXIMO_VENCER, .CSAT_BAJO) {
+    background-color: #fffbeb;
+    color: #d97706;
+}
+
+/* Tickets */
+.notificacion-icono:is(.TICKET_ASIGNADO, .TICKET_ACTUALIZADO) {
+    background-color: #eff6ff;
+    color: #2563eb;
+}
+
+/* Contenido */
+.notificacion-contenido {
+    flex: 1;
+    min-width: 0;
+}
+
+.notificacion-titulo {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e293b;
+    margin-bottom: 5px;
+}
+
+.notificacion-mensaje {
+    font-size: 12px;
+    color: #64748b;
+    line-height: 1.5;
+    margin: 0 0 8px;
+}
+
+.notificacion-fecha {
+    font-size: 11px;
+    color: #94a3b8;
+}
+
+/* Notificaciones completamente clicables */
+.notificacion-item {
+    position: relative;
+}
+
+.notificacion-abrir {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+.notificacion-item:focus-within {
+    outline: 2px solid #6366f1;
+    outline-offset: -2px;
+}
+
+/* Evitar que las burbujas se compriman al crecer el chat */
+#chatMensajes > .chat-bubble {
+    flex-shrink: 0;
 }
